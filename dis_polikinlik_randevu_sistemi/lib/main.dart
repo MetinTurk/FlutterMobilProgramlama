@@ -7,12 +7,22 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
-
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('tr_TR', null);
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
 
+  await initializeDateFormatting('tr_TR', null);
+  try {
+    await Firebase.initializeApp();
+    print("Firebase başarıyla başlatıldı!");
+  } catch (e) {
+    print("Firebase başlatılırken hata oluştu: $e");
+  }
   runApp(MyApp());
 }
 

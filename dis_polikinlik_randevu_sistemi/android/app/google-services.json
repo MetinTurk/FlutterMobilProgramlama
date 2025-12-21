@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "185053276936",
+    "project_id": "novadental-9169f",
+    "storage_bucket": "novadental-9169f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:185053276936:android:957bfc34ddf4b723c65abd",
+        "android_client_info": {
+          "package_name": "com.example.dis_polikinlik_randevu_sistemi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAzryB7LOU8iYHqsQV4VU7z0KMQBlfHoDc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
