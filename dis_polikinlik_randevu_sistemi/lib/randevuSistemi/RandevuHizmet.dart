@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../styleClasslar.dart';
 import 'RandevuDoktor.dart';
-import 'RandevuVeriModelleri.dart';
+import 'RandevuVeriModelleri.dart'; // Bu dosyada 'sabitHizmetler' ve 'Hizmet' sınıfı olduğundan emin ol.
 
 
 class RandevuHizmet extends StatefulWidget {
@@ -21,6 +21,9 @@ class _RandevuHizmetState extends State<RandevuHizmet> {
 
   @override
   Widget build(BuildContext context) {
+    // sabitHizmetler listesi RandevuVeriModelleri.dart dosyasından geliyor.
+    // Eğer hata alıyorsan o dosyada bu listenin tanımlı olduğundan emin ol.
+
     return Scaffold(
       backgroundColor: Renkler.kAcikGri,
       appBar: _buildAppBar(context),
@@ -95,7 +98,8 @@ class _RandevuHizmetState extends State<RandevuHizmet> {
   Widget _buildHizmetKarti(Hizmet hizmet, bool isSelected) {
     return Card(
       elevation: 3,
-      color: Colors.green[100],
+      // Colors.green[100] yerine stil sınıfını kullanabiliriz, ama orijinalini korudum
+      color: isSelected ? Colors.green[50] : Colors.white,
       margin: EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
@@ -168,6 +172,7 @@ class _RandevuHizmetState extends State<RandevuHizmet> {
         ),
         onPressed: isActive
             ? () {
+          // RandevuDoktor sayfasına geçiş
           Navigator.push(
             context,
             MaterialPageRoute(

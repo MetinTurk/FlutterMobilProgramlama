@@ -1,94 +1,112 @@
+import 'package:cloud_firestore/cloud_firestore.dart'; // Firebase eklendi
 import 'package:flutter/material.dart';
-import '../Doktor.dart';
+import '../styleClasslar.dart';
 import '../Hastalar.dart';
-import '../styleClasslar.dart' show Renkler;
-import 'RandevuTarih.dart';
+import '../Doktor.dart';
 import 'RandevuVeriModelleri.dart';
+import 'RandevuTarih.dart';
 
 class RandevuDoktor extends StatefulWidget {
   final Hizmet secilenHizmet;
-
-  const RandevuDoktor({Key? key, required this.secilenHizmet ,required this.hasta})
-      : super(key: key);
-
   final Hasta hasta;
+
+  const RandevuDoktor({
+    Key? key,
+    required this.secilenHizmet,
+    required this.hasta,
+  }) : super(key: key);
 
   @override
   _RandevuDoktorState createState() => _RandevuDoktorState();
 }
 
 class _RandevuDoktorState extends State<RandevuDoktor> {
+  // Seçilen doktoru tutmak için
   Doktor? _secilenDoktor;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Renkler.kAcikGri,
-      appBar: _buildAppBar(context),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 1,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new, color: Renkler.kAntrasit),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text("Randevu Al", style: TextStyle(color: Renkler.kAntrasit, fontWeight: FontWeight.bold)),
+      ),
       body: Column(
         children: [
-          _buildStepHeader(
-            "Adım 2/3: Doktor Seçimi",
-            "Hangi doktorumuzdan randevu almak istersiniz?",
-          ),
+          _buildHeader(),
           Expanded(
-            child: ListView.builder(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              itemCount: sabitDoktorlar.length,
-              itemBuilder: (context, index) {
-                final doktor = sabitDoktorlar[index];
-                final bool isSelected = _secilenDoktor == doktor;
+            // --- FIREBASE BAĞLANTISI ---
+            child: StreamBuilder<QuerySnapshot>(
+              // Koleksiyon adının Firestore'da 'Doktorlar' (büyük/küçük harf duyarlı) olduğundan emin ol
+              stream: FirebaseFirestore.instance.collection('Doktorlar').snapshots(),
+              builder: (context, snapshot) {
+                // 1. Yükleniyor durumu
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Center(child: CircularProgressIndicator());
+                }
 
-                return _buildDoktorKarti(doktor, isSelected);
+                // 2. Hata durumu
+                if (snapshot.hasError) {
+                  return Center(child: Text("Bir hata oluştu: ${snapshot.error}"));
+                }
+
+                // 3. Veri yoksa
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return Center(child: Text("Kayıtlı doktor bulunamadı."));
+                }
+
+                // 4. Verileri Doktor Listesine Çevir
+                final doktorlarListesi = snapshot.data!.docs.map((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+
+                  // Firestore verisini Doktor nesnesine çeviriyoruz
+                  // Eğer Doktor class'ında fromMap varsa onu kullanabilirsin: Doktor.fromMap(data, doc.id)
+                  // Yoksa manuel olarak böyle oluşturuyoruz:
+                  return Doktor(
+                    id: doc.id, // Firestore belge ID'si
+                    ad: data['ad'] ?? 'İsimsiz Doktor',
+                    uzmanlik: data['uzmanlik'] ?? 'Uzmanlık Belirtilmemiş',
+                    fotoUrl: data['fotoUrl'] ?? 'https://placehold.co/100x100/png?text=Dr', // Varsayılan resim
+                    tcKimlik: data['tcKimlik'] ?? '',
+                    email: data['email'] ?? '',
+                  );
+                }).toList();
+
+                return ListView.builder(
+                  padding: EdgeInsets.all(16),
+                  itemCount: doktorlarListesi.length,
+                  itemBuilder: (context, index) {
+                    final doktor = doktorlarListesi[index];
+                    // Seçim kontrolünü ID üzerinden yapıyoruz
+                    final isSelected = _secilenDoktor?.id == doktor.id;
+
+                    return _buildDoktorKarti(doktor, isSelected);
+                  },
+                );
               },
             ),
           ),
-          _buildNextButton(context),
+          _buildNextButton(),
         ],
       ),
     );
   }
 
-
-  AppBar _buildAppBar(BuildContext context) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 1,
-      shadowColor: Colors.black.withOpacity(0.1),
-      leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios_new, color: Renkler.kAntrasit),
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-      title: Text(
-        "Randevu Al",
-        style: TextStyle(color: Renkler.kAntrasit, fontWeight: FontWeight.bold),
-      ),
-    );
-  }
-
-  Widget _buildStepHeader(String title, String subtitle) {
+  Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.all(20.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: Renkler.kKoyuMavi,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          Text("Adım 2/3: Doktor Seçimi", style: TextStyle(color: Renkler.kKoyuMavi, fontWeight: FontWeight.bold)),
           SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Renkler.kAntrasit,
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          Text("Tedavinizi kimin yapmasını istersiniz?", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Renkler.kAntrasit)),
         ],
       ),
     );
@@ -96,16 +114,13 @@ class _RandevuDoktorState extends State<RandevuDoktor> {
 
   Widget _buildDoktorKarti(Doktor doktor, bool isSelected) {
     return Card(
-      elevation: 3,
-      color: Colors.green[100],
-      margin: EdgeInsets.only(bottom: 12),
+      elevation: isSelected ? 4 : 1,
+      color: isSelected ? Colors.blue[50] : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isSelected ? Renkler.kYesilRenk : Colors.transparent,
-          width: 2,
-        ),
+        side: BorderSide(color: isSelected ? Renkler.kKoyuMavi : Colors.transparent, width: 2),
       ),
+      margin: EdgeInsets.only(bottom: 12),
       child: InkWell(
         onTap: () {
           setState(() {
@@ -114,36 +129,31 @@ class _RandevuDoktorState extends State<RandevuDoktor> {
         },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(20.0),
+          padding: const EdgeInsets.all(16.0),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 30,
+                // Resim URL'si boş veya hatalıysa çökmemesi için basit kontrol
+                backgroundImage: (doktor.fotoUrl.isNotEmpty)
+                    ? NetworkImage(doktor.fotoUrl)
+                    : null,
                 backgroundColor: Renkler.kAcikMavi,
-                backgroundImage: NetworkImage(doktor.fotoUrl),
-                onBackgroundImageError: (e, s) => {},
+                child: (doktor.fotoUrl.isEmpty)
+                    ? Icon(Icons.person, color: Colors.white)
+                    : null,
               ),
               SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      doktor.ad,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 17,
-                        color: Renkler.kAntrasit,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      doktor.uzmanlik,
-                      style: TextStyle(fontSize: 14, color: Renkler.kPasifMetin),
-                    ),
+                    Text(doktor.ad, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(doktor.uzmanlik, style: TextStyle(color: Renkler.kPasifMetin, fontSize: 13)),
                   ],
                 ),
               ),
+              if (isSelected) Icon(Icons.check_circle, color: Renkler.kKoyuMavi),
             ],
           ),
         ),
@@ -151,25 +161,17 @@ class _RandevuDoktorState extends State<RandevuDoktor> {
     );
   }
 
-  Widget _buildNextButton(BuildContext context) {
+  Widget _buildNextButton() {
     bool isActive = _secilenDoktor != null;
-
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20.0),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, -5))
-          ]
-      ),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: Colors.white),
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: isActive ? Renkler.kKoyuMavi : Renkler.kOrtaGri,
           padding: EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         onPressed: isActive
             ? () {
@@ -185,10 +187,7 @@ class _RandevuDoktorState extends State<RandevuDoktor> {
           );
         }
             : null,
-        child: Text(
-          "Devam Et",
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-        ),
+        child: Text("Devam Et", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
       ),
     );
   }

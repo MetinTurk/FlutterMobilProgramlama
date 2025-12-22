@@ -1,51 +1,85 @@
-import 'package:dis_polikinlik_randevu_sistemi/Doktor.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../Doktor.dart'; // Proje yapına göre import yolunu kontrol et
 import '../styleClasslar.dart';
 import '../randevuSistemi/RandevuVeriModelleri.dart';
 import 'package:intl/intl.dart';
 
 class Doktoranasayfa extends StatelessWidget {
-  late Doktor doktor;
+  final Doktor doktor;
   Doktoranasayfa({Key? key , required this.doktor}) : super(key: key);
 
   final DateFormat _tarihFormatlayici = DateFormat('d MMMM y', 'tr_TR');
 
   @override
   Widget build(BuildContext context) {
-    final bugununRandevulari = mockRandevular.where((r) {
-      final simdi = DateTime.now();
-      return r.tarih.year == simdi.year &&
-          r.tarih.month == simdi.month &&
-          r.tarih.day == simdi.day &&
-          r.durum != RandevuDurum.IptalEdildi;
-    }).toList();
+    // Bugünün tarihi (Karşılaştırma için)
+    final now = DateTime.now();
 
     return Scaffold(
       backgroundColor: Renkler.kAcikGri,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16.0,top: 16.0,left: 16.0,right: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildKullaniciKarti(doktor.ad,doktor.email),
-            SizedBox(height: 20),
-            _buildOzetKarti(bugununRandevulari.length),
-            SizedBox(height: 20),
-            Text(
-              "Bugünkü Randevular",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Renkler.kAntrasit,
-              ),
+      body: StreamBuilder<QuerySnapshot>(
+        // --- DÜZELTME: SORGUDAN ORDERBY KALDIRILDI ---
+        // Sadece 'where' kullanarak veriyi çekiyoruz, sıralamayı aşağıda yapacağız.
+        // Bu sayede "Index Oluşturma" hatasından kurtuluyoruz.
+        stream: FirebaseFirestore.instance
+            .collection('randevular')
+            .where('doktor_id', isEqualTo: doktor.id)
+            .snapshots(),
+        builder: (context, snapshot) {
+          // 1. Veri Yükleniyor mu?
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return Center(child: CircularProgressIndicator());
+          }
+
+          // 2. Hata var mı?
+          if (snapshot.hasError) {
+            return Center(child: Text("Bir hata oluştu: ${snapshot.error}"));
+          }
+
+          // 3. Verileri Listeye Çevir
+          List<Randevu> tumRandevular = snapshot.data?.docs.map((doc) {
+            return Randevu.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+          }).toList() ?? [];
+
+          // --- DÜZELTME: KOD İÇİNDE SIRALAMA (SORT) ---
+          // Veritabanı yerine burada sıralıyoruz
+          tumRandevular.sort((a, b) => a.tarih.compareTo(b.tarih));
+
+          // 4. "Bugünün" Randevularını Filtrele
+          final bugununRandevulari = tumRandevular.where((r) {
+            return r.tarih.year == now.year &&
+                r.tarih.month == now.month &&
+                r.tarih.day == now.day &&
+                r.durum != 'IptalEdildi';
+          }).toList();
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildKullaniciKarti(doktor.ad, doktor.email),
+                SizedBox(height: 20),
+                _buildOzetKarti(bugununRandevulari.length),
+                SizedBox(height: 20),
+                Text(
+                  "Bugünkü Randevular",
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Renkler.kAntrasit,
+                  ),
+                ),
+                SizedBox(height: 12),
+                if (bugununRandevulari.isEmpty)
+                  _buildBosListeKarti()
+                else
+                  _buildRandevuListesi(bugununRandevulari),
+              ],
             ),
-            SizedBox(height: 12),
-            if (bugununRandevulari.isEmpty)
-              _buildBosListeKarti()
-            else
-              _buildRandevuListesi(bugununRandevulari),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -65,26 +99,28 @@ class Doktoranasayfa extends StatelessWidget {
             child: Icon(Icons.medical_services_outlined, size: 30, color: Renkler.kKoyuMavi),
           ),
           SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Hoş geldiniz, $ad",
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: Renkler.kAntrasit,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Hoş geldiniz, $ad",
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: Renkler.kAntrasit,
+                  ),
                 ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                email,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Renkler.kPasifMetin,
+                SizedBox(height: 4),
+                Text(
+                  email,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Renkler.kPasifMetin,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -148,6 +184,8 @@ class Doktoranasayfa extends StatelessWidget {
       itemCount: randevular.length,
       itemBuilder: (context, index) {
         final randevu = randevular[index];
+        RandevuDurum durumEnum = stringToEnum(randevu.durum);
+
         return Card(
           color: Colors.white,
           elevation: 1,
@@ -168,11 +206,11 @@ class Doktoranasayfa extends StatelessWidget {
                 ),
               ],
             ),
-            title: Text("Hasta Adı: Metin",
+            title: Text("Hasta: ${randevu.hastaAdSoyad}",
               style: TextStyle(fontWeight: FontWeight.bold, color: Renkler.kAntrasit),
             ),
-            subtitle: Text("Hizmet: ${randevu.hizmet.ad}"),
-            trailing: _buildDurumChip(randevu.durum),
+            subtitle: Text("Hizmet: ${randevu.hizmetAdi}"),
+            trailing: _buildDurumChip(durumEnum),
           ),
         );
       },

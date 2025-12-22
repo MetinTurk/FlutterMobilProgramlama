@@ -1,8 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart'; // Firebase eklendi
+import 'package:firebase_auth/firebase_auth.dart';     // Auth eklendi
 import 'package:flutter/material.dart';
 import '../Hastalar.dart';
 import '../styleClasslar.dart';
 import 'RandevuSayfasi.dart';
-import 'RandevuVeriModelleri.dart';
+import 'RandevuVeriModelleri.dart'; // Yeni model dosyası
 import '../Doktor.dart';
 
 class RandevuOnay extends StatelessWidget {
@@ -61,22 +63,38 @@ class RandevuOnay extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: () {
-                  final yeniRandevu = Randevu(
-                    hizmet: secilenHizmet,
-                    doktor: secilenDoktor,
-                    tarih: secilenGun,
-                    saat: secilenSaat,
-                    durum: RandevuDurum.Beklemede,
-                      not: null
-                  );
+                onPressed: () async {
+                  // --- FIREBASE KAYIT İŞLEMİ ---
+                  try {
+                    // Mevcut kullanıcı ID'sini al (Eğer auth kullanıyorsan)
+                    String uid = FirebaseAuth.instance.currentUser?.uid ?? "misafir_id";
 
-                  mockRandevular.add(yeniRandevu);
+                    // Firestore'a ekle
+                    await FirebaseFirestore.instance.collection('randevular').add({
+                      'hizmet_adi': secilenHizmet.ad,
+                      'doktor_adi': secilenDoktor.ad,
+                      'doktor_id': secilenDoktor.id, // Doktor class'ında id alanı olmalı
+                      'hasta_id': uid,
+                      'hasta_ad_soyad': hasta.ad, // Hasta nesnesinden
+                      'tarih': Timestamp.fromDate(secilenGun),
+                      'saat': secilenSaat,
+                      'durum': 'Beklemede', // İlk kayıt beklemede
+                      'not': null,
+                      'olusturulma_tarihi': FieldValue.serverTimestamp(),
+                    });
 
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (context) => RandevuSayfasi(hasta: hasta,)),
-                        (route) => route.isFirst,
-                  );
+                    // Başarılı olursa sayfaya git
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (context) => RandevuSayfasi(hasta: hasta,)),
+                          (route) => route.isFirst,
+                    );
+
+                  } catch (e) {
+                    // Hata olursa göster
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text("Hata oluştu: $e"), backgroundColor: Colors.red),
+                    );
+                  }
                 },
                 child: Text(
                   "Randevularımı Görüntüle",

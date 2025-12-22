@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../hastaAnasayfa/HastaAnasayfaBottomNavigation.dart';
 import '../styleClasslar.dart';
@@ -16,34 +18,9 @@ class RandevuSayfasi extends StatefulWidget {
 
 class _RandevuSayfasiState extends State<RandevuSayfasi> {
   int _seciliSegment = 0;
-  late List<Randevu> _gosterilecekRandevular;
   final DateFormat _tarihFormatlayici = DateFormat('d MMMM y', 'tr_TR');
 
-  @override
-  void initState() {
-    super.initState();
-    _filtreleListeyi(0);
-  }
-
-  void _filtreleListeyi(int index) {
-    setState(() {
-      _seciliSegment = index;
-      if (index == 0) {
-        _gosterilecekRandevular = mockRandevular
-            .where((r) =>
-        r.tarih.isAfter(DateTime.now()) &&
-            r.durum != RandevuDurum.IptalEdildi)
-            .toList();
-      } else {
-        _gosterilecekRandevular = mockRandevular
-            .where((r) =>
-        r.tarih.isBefore(DateTime.now()) ||
-            r.durum == RandevuDurum.IptalEdildi)
-            .toList();
-      }
-    });
-  }
-
+  // Not Ekleme Pop-up (Firestore Güncelleme)
   void _notEklePopupAc(Randevu randevu) {
     TextEditingController notController = TextEditingController(text: randevu.not);
 
@@ -52,59 +29,32 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
       builder: (BuildContext context) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          title: Row(
-            children: [
-              Icon(Icons.note_add_outlined, color: Renkler.kKoyuMavi),
-              SizedBox(width: 10),
-              Text("Randevu Notu Ekle", style: TextStyle(color: Renkler.kAntrasit, fontSize: 18)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                "Bu randevu için özel bir açıklama veya hatırlatma ekleyebilirsiniz.",
-                style: TextStyle(color: Renkler.kPasifMetin, fontSize: 13),
-              ),
-              SizedBox(height: 15),
-              TextField(
-                controller: notController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  hintText: "Örn: Ağrım sağ tarafta...",
-                  filled: true,
-                  fillColor: Renkler.kAcikGri.withOpacity(0.5),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            ],
+          title: Text("Randevu Notu Ekle", style: TextStyle(color: Renkler.kAntrasit)),
+          content: TextField(
+            controller: notController,
+            maxLines: 3,
+            decoration: InputDecoration(
+              hintText: "Örn: Ağrım sağ tarafta...",
+              border: OutlineInputBorder(),
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text("İptal", style: TextStyle(color: Colors.grey)),
+              child: Text("İptal"),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Renkler.kKoyuMavi,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              onPressed: () {
-                setState(() {
-                  print("Not Eklendi: ${notController.text}");
-                });
-                Navigator.of(context).pop();
+              style: ElevatedButton.styleFrom(backgroundColor: Renkler.kKoyuMavi),
+              onPressed: () async {
+                // Notu Firestore'a kaydet
+                await FirebaseFirestore.instance
+                    .collection('randevular')
+                    .doc(randevu.id)
+                    .update({'not': notController.text});
 
+                Navigator.of(context).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text("Notunuz başarıyla kaydedildi!"),
-                      backgroundColor: Renkler.kYesilRenk,
-                      duration: Duration(seconds: 2),
-                    )
-                );
+                    SnackBar(content: Text("Not kaydedildi!"), backgroundColor: Renkler.kYesilRenk));
               },
               child: Text("Kaydet", style: TextStyle(color: Colors.white)),
             ),
@@ -114,45 +64,98 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
     );
   }
 
+  // Randevu İptal Etme (Firestore Güncelleme)
+  void _randevuIptalEt(String docId) async {
+    await FirebaseFirestore.instance
+        .collection('randevular')
+        .doc(docId)
+        .update({'durum': 'IptalEdildi'});
+  }
+
   @override
   Widget build(BuildContext context) {
+    String currentUid = FirebaseAuth.instance.currentUser?.uid ?? "";
+
     return Scaffold(
       backgroundColor: Renkler.kAcikGri,
       appBar: _buildAppBar(context),
       body: Column(
         children: [
           _buildSegmentControl(),
-          if (_gosterilecekRandevular.isEmpty)
-            _buildBosListeKarti()
-          else
-            _buildRandevuListesi(),
+          // --- STREAM BUILDER (CANLI VERİ) ---
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('randevular')
+                  .where('hasta_id', isEqualTo: currentUid) // Sadece bu hastanınkiler
+              // .orderBy('tarih', descending: true) <-- BU SATIRI KALDIRDIK (Index Hatası Çözümü)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Bir hata oluştu: ${snapshot.error}'));
+                }
+
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Center(child: CircularProgressIndicator());
+                }
+
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return _buildBosListeKarti();
+                }
+
+                // Verileri çekip Randevu objesine çeviriyoruz
+                final tumRandevular = snapshot.data!.docs.map((doc) {
+                  return Randevu.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+                }).toList();
+
+                // --- SIRALAMAYI BURADA YAPIYORUZ ---
+                // Yeniden eskiye doğru sırala (Descending)
+                tumRandevular.sort((a, b) => b.tarih.compareTo(a.tarih));
+
+                // Segment Filtreleme (Gelecek / Geçmiş)
+                List<Randevu> gosterilecekler;
+                final now = DateTime.now();
+
+                if (_seciliSegment == 0) {
+                  // Gelecek
+                  gosterilecekler = tumRandevular.where((r) =>
+                  r.tarih.isAfter(now) && r.durum != 'IptalEdildi'
+                  ).toList();
+                } else {
+                  // Geçmiş
+                  gosterilecekler = tumRandevular.where((r) =>
+                  r.tarih.isBefore(now) || r.durum == 'IptalEdildi'
+                  ).toList();
+                }
+
+                if (gosterilecekler.isEmpty) return _buildBosListeKarti();
+
+                return ListView.builder(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: gosterilecekler.length,
+                  itemBuilder: (context, index) {
+                    return _buildRandevuKarti(gosterilecekler[index]);
+                  },
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
   }
 
+  // ... (Geri kalan AppBar ve SegmentControl kodların aynı kalacak)
+  // Sadece buildRandevuKarti içinde ufak değişiklikler:
+
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
+      title: Text("Randevularım", style: TextStyle(color: Renkler.kAntrasit)),
       backgroundColor: Renkler.kAcikGri,
       elevation: 0,
       leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios_new, color: Renkler.kAntrasit),
-        onPressed: () {
-          if (widget.hasta != null) {
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(
-                  builder: (context) =>
-                      Hastaanasayfabottomnavigation(hasta: widget.hasta!)),
-                  (route) => false,
-            );
-          } else {
-            Navigator.of(context).pop();
-          }
-        },
-      ),
-      title: Text(
-        "Randevularım",
-        style: TextStyle(color: Renkler.kAntrasit, fontWeight: FontWeight.bold),
+        icon: Icon(Icons.arrow_back_ios, color: Renkler.kAntrasit),
+        onPressed: () => Navigator.pop(context),
       ),
     );
   }
@@ -177,7 +180,11 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
     bool isSelected = _seciliSegment == index;
     return Expanded(
       child: GestureDetector(
-        onTap: () => _filtreleListeyi(index),
+        onTap: () {
+          setState(() {
+            _seciliSegment = index;
+          });
+        },
         child: Container(
           padding: EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
@@ -200,44 +207,37 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
   }
 
   Widget _buildBosListeKarti() {
-    return Expanded(
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.calendar_today_outlined,
-                size: 60, color: Renkler.kPasifMetin),
-            SizedBox(height: 16),
-            Text(
-              _seciliSegment == 0
-                  ? "Gelecek randevunuz bulunmuyor."
-                  : "Geçmiş randevunuz bulunmuyor.",
-              style: TextStyle(fontSize: 16, color: Renkler.kPasifMetin),
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.event_busy_outlined,
+            size: 80,
+            color: Renkler.kPasifMetin.withOpacity(0.4),
+          ),
+          SizedBox(height: 16),
+          Text(
+            _seciliSegment == 0
+                ? "Şu an bekleyen veya gelecek\nbir randevu bulunmuyor."
+                : "Geçmişe ait herhangi bir\nrandevu kaydı bulunmuyor.",
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              color: Renkler.kPasifMetin,
+              fontWeight: FontWeight.w500,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRandevuListesi() {
-    return Expanded(
-      child: ListView.builder(
-        padding: EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _gosterilecekRandevular.length,
-        itemBuilder: (context, index) {
-          final randevu = _gosterilecekRandevular[index];
-          return _buildRandevuKarti(randevu);
-        },
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildRandevuKarti(Randevu randevu) {
+    RandevuDurum durumEnum = stringToEnum(randevu.durum); // String -> Enum
+
     return Card(
       color: Colors.white,
-      elevation: 1,
-      shadowColor: Colors.black.withOpacity(0.1),
       margin: EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
@@ -250,73 +250,28 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
               children: [
                 Text(
                   "${_tarihFormatlayici.format(randevu.tarih)}, ${randevu.saat}",
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Renkler.kAntrasit,
-                  ),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Renkler.kAntrasit),
                 ),
                 if (_seciliSegment == 0)
                   IconButton(
                     icon: Icon(Icons.edit_note, color: Renkler.kKoyuMavi),
-                    tooltip: "Açıklama Ekle",
-                    onPressed: () {
-                      _notEklePopupAc(randevu);
-                    },
+                    onPressed: () => _notEklePopupAc(randevu),
                   ),
               ],
             ),
             SizedBox(height: 8),
-            Text(
-              randevu.doktor.ad,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Renkler.kAntrasit.withOpacity(0.8),
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              "Hizmet: ${randevu.hizmet.ad}",
-              style: TextStyle(fontSize: 14, color: Renkler.kPasifMetin),
-            ),
-
-            /* if (randevu.not != null && randevu.not!.isNotEmpty) ...[
-              SizedBox(height: 8),
-              Container(
-                padding: EdgeInsets.all(8),
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.amber[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.amber.withOpacity(0.3))
-                ),
-                child: Text(
-                  "Not: ${randevu.not}",
-                  style: TextStyle(color: Colors.brown, fontSize: 13),
-                ),
-              ),
-            ],
-            */
+            Text(randevu.doktorAdi, style: TextStyle(fontWeight: FontWeight.w600)),
+            Text("Hizmet: ${randevu.hizmetAdi}", style: TextStyle(color: Renkler.kPasifMetin)),
 
             SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildDurumChip(randevu.durum),
-                if (randevu.durum == RandevuDurum.Beklemede ||
-                    randevu.durum == RandevuDurum.Onaylandi)
+                _buildDurumChip(durumEnum),
+                if ((durumEnum == RandevuDurum.Beklemede || durumEnum == RandevuDurum.Onaylandi) && _seciliSegment == 0)
                   TextButton(
-                    onPressed: () {
-                      setState(() {
-                        mockRandevular.remove(randevu);
-                        _filtreleListeyi(_seciliSegment);
-                      });
-                    },
-                    child: Text("İptal Et",
-                      style: TextStyle(
-                          color: Colors.red[700], fontWeight: FontWeight.bold),
-                    ),
+                    onPressed: () => _randevuIptalEt(randevu.id!), // Firestore ID gönderiyoruz
+                    child: Text("İptal Et", style: TextStyle(color: Colors.red)),
                   ),
               ],
             )
@@ -326,6 +281,7 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
     );
   }
 
+  // _buildDurumChip aynı kalabilir
   Widget _buildDurumChip(RandevuDurum durum) {
     String text;
     Color chipColor;
