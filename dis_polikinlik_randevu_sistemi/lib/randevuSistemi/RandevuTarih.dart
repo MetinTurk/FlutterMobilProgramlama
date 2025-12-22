@@ -9,7 +9,7 @@ import 'RandevuVeriModelleri.dart';
 class RandevuTarih extends StatefulWidget {
   final Hizmet secilenHizmet;
   final Doktor secilenDoktor;
-  final Hastalar hasta;
+  final Hasta hasta;
 
   const RandevuTarih(
       {Key? key, required this.secilenHizmet, required this.secilenDoktor ,required this.hasta})

@@ -9,7 +9,7 @@ import '../styleClasslar.dart';
 
 class Hastaanasayfabottomnavigation extends StatefulWidget {
   Hastaanasayfabottomnavigation({required this.hasta});
-  final Hastalar hasta;
+  final Hasta hasta;
 
   @override
   State<Hastaanasayfabottomnavigation> createState() => _HastaanasayfabottomnavigationState();
@@ -26,7 +26,7 @@ class _HastaanasayfabottomnavigationState extends State<Hastaanasayfabottomnavig
     sayfaListesi = [
       Hastaanasayfa(hasta: widget.hasta),
       RandevuSayfasi(hasta: widget.hasta,),
-      Ayarlar(kullanici: Kullanici(widget.hasta.hasta_adi.toString(),widget.hasta.hasta_mailAdresi.toString())),
+      Ayarlar(kullanici: Kullanici(widget.hasta.ad.toString(),widget.hasta.email.toString())),
     ];
   }
 

@@ -11,7 +11,7 @@ class RandevuDoktor extends StatefulWidget {
   const RandevuDoktor({Key? key, required this.secilenHizmet ,required this.hasta})
       : super(key: key);
 
-  final Hastalar hasta;
+  final Hasta hasta;
 
   @override
   _RandevuDoktorState createState() => _RandevuDoktorState();

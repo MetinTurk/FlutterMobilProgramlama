@@ -6,7 +6,7 @@ import '../Hastalar.dart';
 import '../hastaAnasayfa/HizliErisimItem.dart';
 
 class Hastaanasayfa extends StatefulWidget {
-  Hastalar hasta;
+  Hasta hasta;
 
    Hastaanasayfa({required this.hasta});
 
@@ -79,7 +79,7 @@ class _HastaanasayfaState extends State<Hastaanasayfa> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Merhaba, ${widget.hasta.hasta_adi}!",
+                          "Merhaba, ${widget.hasta.ad}!",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,

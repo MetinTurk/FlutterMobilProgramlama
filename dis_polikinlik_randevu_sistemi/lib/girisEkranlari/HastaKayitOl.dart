@@ -1,32 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../Hastalar.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // Firebase Auth eklendi
+import '../service/auth_service.dart'; // Az önce yazdığımız servisi import et
 import '../styleClasslar.dart';
-import 'package:intl/intl.dart';
 
 class Hastakayitol extends StatefulWidget {
   const Hastakayitol({super.key});
-
-
 
   @override
   State<Hastakayitol> createState() => _HastakayitolState();
 }
 
 class _HastakayitolState extends State<Hastakayitol> {
+  // Controllerlar
   final _adController = TextEditingController();
   final _soyadController = TextEditingController();
   final _emailController = TextEditingController();
   final _sifreController = TextEditingController();
   final _sifreTekrarController = TextEditingController();
 
+  // Değişkenler
   bool _cinsiyetKadin = true;
   DateTime? _secilenTarih;
   bool _gizlilikKabul = false;
 
+  // YENİ: Yükleniyor durumu kontrolü için
+  bool _isLoading = false;
+
+  // Servis çağırma
+  final AuthService _authService = AuthService();
   final DateFormat _tarihFormatlayici = DateFormat('dd/MM/yyyy');
 
-  void _kayitOl() {
+  // --- KAYIT FONKSİYONU ---
+  Future<void> _kayitOl() async {
+    // 1. Validasyonlar (Kontroller)
     if (!_gizlilikKabul) {
       _hataGoster("Lütfen gizlilik politikasını kabul edin.");
       return;
@@ -46,27 +53,46 @@ class _HastakayitolState extends State<Hastakayitol> {
       return;
     }
 
-    final yeniHasta = Hastalar(
-      (HastaListesi.hastaListesi.length + 1).toString(),
-      _adController.text,
-      _soyadController.text,
-      _emailController.text,
-      "Adres Girilmedi",
-      _cinsiyetKadin,
-      _tarihFormatlayici.format(_secilenTarih!),
-      _sifreController.text,
-    );
+    // 2. Yükleniyor animasyonunu başlat
+    setState(() {
+      _isLoading = true;
+    });
 
-    HastaListesi.HastaEkle(yeniHasta);
+    try {
+      // 3. Servise verileri gönder
+      await _authService.registerPatient(
+        ad: _adController.text.trim(),
+        soyad: _soyadController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _sifreController.text.trim(),
+        cinsiyet: _cinsiyetKadin ? "Kadın" : "Erkek", // Veritabanına String olarak kaydedelim
+        dogumTarihi: _tarihFormatlayici.format(_secilenTarih!),
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Kayıt başarılı! Lütfen giriş yapın."),
-        backgroundColor: Renkler.kYesilRenk,
-      ),
-    );
+      // 4. Başarılı ise kullanıcıya bildir ve sayfayı kapat
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text("Kayıt başarılı! Giriş yapabilirsiniz."),
+            backgroundColor: Renkler.kYesilRenk,
+          ),
+        );
+        Navigator.of(context).pop(); // Giriş sayfasına geri dön
+      }
 
-    Navigator.of(context).pop();
+    } catch (e) {
+      // 5. Hata varsa göster
+      if (mounted) {
+        _hataGoster(e.toString());
+      }
+    } finally {
+      // 6. İşlem bitince yükleniyor animasyonunu durdur
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   void _hataGoster(String mesaj) {
@@ -78,7 +104,7 @@ class _HastakayitolState extends State<Hastakayitol> {
   Future<void> _dogumTarihiSec(BuildContext context) async {
     final DateTime? secilen = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: DateTime.now().subtract(const Duration(days: 365 * 18)), // Varsayılan 18 yaş öncesi
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
     );
@@ -89,7 +115,6 @@ class _HastakayitolState extends State<Hastakayitol> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     var ekranBilgisi = MediaQuery.of(context);
@@ -98,8 +123,7 @@ class _HastakayitolState extends State<Hastakayitol> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        elevation: 1,
-        shadowColor: Colors.black.withOpacity(0.1),
+        elevation: 0, // 1 yerine 0 daha temiz durur
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: Renkler.kAntrasit),
           onPressed: () => Navigator.of(context).pop(),
@@ -113,26 +137,21 @@ class _HastakayitolState extends State<Hastakayitol> {
       body: SingleChildScrollView(
         child: Container(
           padding: const EdgeInsets.all(15.0),
+          // Arka plan resmi varsa decoration kalsın, yoksa hata verebilir.
+          // Eğer resim dosyan yoksa burayı Colors.white yapabilirsin.
           decoration: BoxDecoration(
             image: DecorationImage(
               image: AssetImage("girisEkraniResimler/hastakayit.png"),
               fit: BoxFit.cover,
             ),
             borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 10,
-              )
-            ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox(
                 width: ekranGenisligi * 0.40,
-                child: Image.asset(
-                    "girisEkraniResimler/novadental.png"),
+                child: Image.asset("girisEkraniResimler/novadental.png"),
               ),
               Text(
                 "Gülümsemenize Değer Katıyoruz",
@@ -162,11 +181,18 @@ class _HastakayitolState extends State<Hastakayitol> {
               _buildGizlilikCheckbox(),
               SizedBox(height: 20),
 
+              // --- KAYIT BUTONU (Yükleniyor kontrolü eklendi) ---
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _kayitOl,
-                  child: Text(
+                  onPressed: _isLoading ? null : _kayitOl, // Yüklenirken tıklamayı kapat
+                  child: _isLoading
+                      ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
+                  )
+                      : const Text(
                     "Kayıt Ol",
                     style: TextStyle(
                         fontSize: 16,
@@ -182,6 +208,8 @@ class _HastakayitolState extends State<Hastakayitol> {
                   ),
                 ),
               ),
+              // --------------------------------------------------
+
               SizedBox(height: 10),
 
               TextButton(
@@ -203,7 +231,7 @@ class _HastakayitolState extends State<Hastakayitol> {
     );
   }
 
-
+  // Helper Widgetlar aynen kaldı
   Widget _buildTextField(TextEditingController controller, String hintText,
       {bool obscure = false, TextInputType keyboard = TextInputType.text}) {
     return TextField(
@@ -213,7 +241,7 @@ class _HastakayitolState extends State<Hastakayitol> {
       decoration: InputDecoration(
         hintText: hintText,
         filled: true,
-        fillColor: Renkler.kAcikGri.withOpacity(0.5),
+        fillColor: Renkler.kAcikGri.withOpacity(0.9), // Okunurluk için opaklığı artırdım
         border: OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(12.0)),
           borderSide: BorderSide.none,
@@ -227,7 +255,7 @@ class _HastakayitolState extends State<Hastakayitol> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       decoration: BoxDecoration(
-        color: Renkler.kAcikGri.withOpacity(0.5),
+        color: Renkler.kAcikGri.withOpacity(0.9),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -268,7 +296,7 @@ class _HastakayitolState extends State<Hastakayitol> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         decoration: BoxDecoration(
-          color: Renkler.kAcikGri.withOpacity(0.5),
+          color: Renkler.kAcikGri.withOpacity(0.9),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

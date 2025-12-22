@@ -10,7 +10,7 @@ import 'RandevuVeriModelleri.dart';
 class RandevuHizmet extends StatefulWidget {
   const RandevuHizmet({Key? key , required this.hasta}) : super(key: key);
 
-  final Hastalar hasta;
+  final Hasta hasta;
 
   @override
   _RandevuHizmetState createState() => _RandevuHizmetState();

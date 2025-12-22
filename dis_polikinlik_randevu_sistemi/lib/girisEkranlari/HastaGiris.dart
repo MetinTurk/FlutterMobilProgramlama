@@ -1,8 +1,10 @@
-import 'package:dis_polikinlik_randevu_sistemi/Hastalar.dart';
-import 'package:dis_polikinlik_randevu_sistemi/girisEkranlari/HastaKayitOl.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Veriyi çekmek için gerekli
+import 'package:firebase_auth/firebase_auth.dart';     // UID almak için gerekli
 import 'package:flutter/material.dart';
-
+import '../Hastalar.dart'; // Hastalar model sınıfının olduğu yer
 import '../hastaAnasayfa/HastaAnasayfaBottomNavigation.dart';
+import '../service/auth_service.dart'; // Servis dosyamızı import ettik
+import 'HastaKayitOl.dart';
 
 class Hastagiris extends StatefulWidget {
   const Hastagiris({super.key});
@@ -12,173 +14,241 @@ class Hastagiris extends StatefulWidget {
 }
 
 class _HastagirisState extends State<Hastagiris> {
+  // Controllerlar
+  final tfEposta = TextEditingController();
+  final tfSifre = TextEditingController();
 
-  late var ekranBilgisi = MediaQuery.of(context);
-  late final double ekranYuksekligi = ekranBilgisi.size.height;
-  late final double ekranGenisligi = ekranBilgisi.size.width;
+  // Servis ve Durum Değişkenleri
+  final AuthService _authService = AuthService();
+  bool _isLoading = false; // Yükleniyor animasyonu için
 
-  var tfEposta = TextEditingController();
-  var tfSifre = TextEditingController();
+  // --- GİRİŞ YAPMA FONKSİYONU ---
+  Future<void> _girisYap() async {
+    // 1. Boş alan kontrolü
+    if (tfEposta.text.isEmpty || tfSifre.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Lütfen e-posta ve şifrenizi giriniz.")),
+      );
+      return;
+    }
 
-  var hastaListesi = HastaListesi.hastaListesi;
+    setState(() {
+      _isLoading = true; // Yükleniyor başlat
+    });
 
+    try {
+      // 2. Servis üzerinden giriş yap (AuthService'deki hata düzeltilince burası çalışacak)
+      await _authService.signIn(tfEposta.text.trim(), tfSifre.text.trim());
 
+      // 3. Giriş başarılı ise, Anasayfaya göndermek için kullanıcının detaylarını çekmemiz lazım
+      String uid = FirebaseAuth.instance.currentUser!.uid;
+
+      DocumentSnapshot userDoc = await FirebaseFirestore.instance
+          .collection('hastalar')
+          .doc(uid)
+          .get();
+
+      if (userDoc.exists) {
+        // Firestore'dan gelen veriyi Map olarak alıyoruz
+        Map<String, dynamic> userData = userDoc.data() as Map<String, dynamic>;
+
+        // Bu veriyi senin Hastalar nesnene çeviriyoruz.
+        // NOT: Hastalar modeline 'fromMap' eklemediysen burada manuel eşleştirme yapıyorum:
+        // Sınıfın adı 'Hasta' olduğu için 'Hastalar' yerine 'Hasta' kullanıyoruz.
+        Hasta girisYapanHasta = Hasta(
+          id: userData['id'] ?? "",
+          ad: userData['ad'] ?? "",
+          soyad: userData['soyad'] ?? "",
+          email: userData['email'] ?? "",
+          adres: userData['adres'] ?? "Adres Yok",
+          // Modelde String tanımladığın için direkt String veriyoruz, bool değil.
+          cinsiyet: userData['cinsiyet'] ?? "Belirtilmedi",
+          dogumTarihi: userData['dogumTarihi'] ?? "",
+        );
+
+        // 4. Sayfa Yönlendirmesi
+        if (mounted) {
+          Navigator.pushReplacement( // Geri tuşuna basınca giriş ekranına dönmesin diye pushReplacement
+            context,
+            MaterialPageRoute(
+              builder: (context) => Hastaanasayfabottomnavigation(hasta: girisYapanHasta),
+            ),
+          );
+        }
+      }
+
+    } catch (e) {
+      // Hata durumunda kullanıcıya bilgi ver
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      // İşlem bitince yükleniyor animasyonunu durdur
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    // MediaQuery build içinde tanımlanmalı ki ekran dönünce güncellensin
+    var ekranBilgisi = MediaQuery.of(context);
+    final double ekranYuksekligi = ekranBilgisi.size.height;
+    final double ekranGenisligi = ekranBilgisi.size.width;
+
     return Scaffold(
       backgroundColor: Colors.white,
-
       body: SingleChildScrollView(
         child: Container(
-          decoration: BoxDecoration(
+          // Ekran yüksekliğini tam kaplaması için constraint ekleyebiliriz
+          height: ekranYuksekligi,
+          decoration: const BoxDecoration(
             image: DecorationImage(
               image: AssetImage("girisEkraniResimler/arkaplan2.png"),
               fit: BoxFit.cover,
             ),
           ),
-        
           child: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 SizedBox(
-                    width: ekranGenisligi*0.6,
-                    height: ekranYuksekligi*0.4,
-                    child: Image.asset("girisEkraniResimler/novadental.png")
-                ),
-        
+                    width: ekranGenisligi * 0.6,
+                    height: ekranYuksekligi * 0.3, // Biraz küçülttüm taşmasın diye
+                    child: Image.asset("girisEkraniResimler/novadental.png")),
+
                 Padding(
-                  padding: const EdgeInsets.only(top: 5.0,bottom: 40.0),
-                  child: Text("Gülümsemenize Değer Katıyoruz",
-                    style: TextStyle(color: Color(0xFF00695C),),
+                  padding: const EdgeInsets.only(top: 5.0, bottom: 40.0),
+                  child: const Text(
+                    "Gülümsemenize Değer Katıyoruz",
+                    style: TextStyle(
+                        color: Color(0xFF00695C),
+                        fontWeight: FontWeight.bold
+                    ),
                   ),
                 ),
-        
+
+                // E-posta TextField
                 Padding(
-                  padding:  EdgeInsets.symmetric(
-                    horizontal: ekranYuksekligi/25,
-                    vertical: ekranYuksekligi/80,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ekranYuksekligi / 25,
+                    vertical: ekranYuksekligi / 80,
                   ),
                   child: Material(
                     elevation: 10.0,
-                    shadowColor: Colors.blueGrey.withValues(alpha: 0.3),
+                    shadowColor: Colors.blueGrey.withOpacity(0.3),
                     borderRadius: BorderRadius.circular(10.0),
                     color: Colors.white,
                     child: TextField(
                       controller: tfEposta,
-                      decoration: InputDecoration(
+                      keyboardType: TextInputType.emailAddress, // Klavye tipi
+                      decoration: const InputDecoration(
                         hintText: "E-posta Adresiniz",
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                        prefixIcon: Icon(Icons.email, color: Colors.grey),
                       ),
                     ),
                   ),
                 ),
-        
+
+                // Şifre TextField
                 Padding(
-                  padding:  EdgeInsets.symmetric(
-                    horizontal: ekranYuksekligi/25,
-                    vertical: ekranYuksekligi/80,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ekranYuksekligi / 25,
+                    vertical: ekranYuksekligi / 80,
                   ),
                   child: Material(
                     elevation: 10.0,
-                    shadowColor: Colors.blueGrey.withValues(alpha: 0.3),
+                    shadowColor: Colors.blueGrey.withOpacity(0.3),
                     borderRadius: BorderRadius.circular(10.0),
                     color: Colors.white,
                     child: TextField(
                       controller: tfSifre,
                       obscureText: true,
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         hintText: "Şifreniz",
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                        prefixIcon: Icon(Icons.lock, color: Colors.grey),
                       ),
                     ),
                   ),
                 ),
-        
+
+                // GİRİŞ YAP BUTONU
                 Padding(
-                  padding:  EdgeInsets.all(ekranYuksekligi/30),
+                  padding: EdgeInsets.all(ekranYuksekligi / 30),
                   child: SizedBox(
-                    width: ekranGenisligi/1.2,
-                    height: ekranYuksekligi/12,
+                    width: ekranGenisligi / 1.2,
+                    height: ekranYuksekligi / 14, // Biraz daha standart buton boyutu
                     child: ElevatedButton(
-                      onPressed: (){
-                        print("Giriş yapıldı");
-                        List<Hastalar> tumKayitliHastalar = HastaListesi.hastaListesi;
-
-                        String girilenEmail = tfEposta.text;
-                        String girilenSifre = tfSifre.text;
-        
-                        Hastalar? bulunanHasta;
-        
-                        for (var hasta in tumKayitliHastalar) {
-                          if (hasta.hasta_mailAdresi == girilenEmail && hasta.hasta_sifre == girilenSifre) {
-                            bulunanHasta = hasta;
-                            break;
-                          }
-                        }
-
-                        if (bulunanHasta != null) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => Hastaanasayfabottomnavigation(hasta: bulunanHasta!),
-                            ),
-                          );
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("Email veya şifre hatalı!")),
-                          );
-                        }
-                      },
-                      child: Text("Giriş Yap",style: TextStyle(fontSize: ekranGenisligi/25,color: Colors.white),
+                      onPressed: _isLoading ? null : _girisYap, // Yüklenirken tıklama kapalı
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF005A9C),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30)
+                          )
                       ),
-                      style: ElevatedButton.styleFrom(backgroundColor:Color(0xFF005A9C),),
-        
+                      child: _isLoading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : Text(
+                        "Giriş Yap",
+                        style: TextStyle(
+                            fontSize: ekranGenisligi / 25,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold
+                        ),
+                      ),
                     ),
                   ),
                 ),
-        
+
                 TextButton(
-                  onPressed: (){
+                  onPressed: () {
+                    // Şifremi unuttum logic'i buraya gelecek (AuthService'e eklenebilir)
                     print("Şifremi unuttuma basıldı");
                   },
                   child: Text(
                     "Şifremi Unuttum",
                     style: TextStyle(
-                      color: Color(0xFF9AA8B6),
+                      color: const Color(0xFF9AA8B6),
                       fontWeight: FontWeight.bold,
-                      fontSize: ekranGenisligi/30,
+                      fontSize: ekranGenisligi / 30,
                     ),
                   ),
-        
                 ),
+
                 TextButton(
-                  onPressed: (){
-                    print("Geçiş yapıldı");
-                    Navigator.push(context, MaterialPageRoute(builder: (context) => Hastakayitol(),));
+                  onPressed: () {
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const Hastakayitol(),
+                        ));
                   },
                   child: Text(
                     "Hesabın yok mu? Kayıt ol",
                     style: TextStyle(
-                      color: Color(0xFF005A9C),
+                      color: const Color(0xFF005A9C),
                       fontWeight: FontWeight.bold,
-                      fontSize: ekranGenisligi/30,
+                      fontSize: ekranGenisligi / 30,
                     ),
                   ),
-
                 ),
-                SizedBox(height: 15,)
+                const SizedBox(height: 15)
               ],
             ),
           ),
         ),
       ),
-
     );
   }
 }

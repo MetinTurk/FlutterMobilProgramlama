@@ -27,7 +27,7 @@ class Doktoranasayfa extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildKullaniciKarti(doktor.ad,doktor.Eposta),
+            _buildKullaniciKarti(doktor.ad,doktor.email),
             SizedBox(height: 20),
             _buildOzetKarti(bugununRandevulari.length),
             SizedBox(height: 20),

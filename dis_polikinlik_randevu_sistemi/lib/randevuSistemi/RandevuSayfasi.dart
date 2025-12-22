@@ -8,7 +8,7 @@ import '../Hastalar.dart';
 class RandevuSayfasi extends StatefulWidget {
   const RandevuSayfasi({Key? key, this.hasta}) : super(key: key);
 
-  final Hastalar? hasta;
+  final Hasta? hasta;
 
   @override
   _RandevuSayfasiState createState() => _RandevuSayfasiState();

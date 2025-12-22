@@ -1,33 +1,47 @@
-class Hastalar {
-  String hasta_id;
-  String hasta_adi;
-  String hasta_soyadi;
-  String hasta_mailAdresi;
-  String hasta_adres;
-  bool cinsiyet;
+class Hasta {
+  String id; // Firebase Auth UID'si buraya gelecek
+  String ad;
+  String soyad;
+  String email;
+  String adres;
+  String cinsiyet; // Bool yerine String daha yönetilebilir olabilir ("Erkek", "Kadın")
   String dogumTarihi;
-  String hasta_sifre;
+  // DİKKAT: Şifre alanı kaldırıldı!
 
-  Hastalar(this.hasta_id, this.hasta_adi, this.hasta_soyadi,
-      this.hasta_mailAdresi, this.hasta_adres, this.cinsiyet, this.dogumTarihi,this.hasta_sifre);
-}
+  Hasta({
+    required this.id,
+    required this.ad,
+    required this.soyad,
+    required this.email,
+    required this.adres,
+    required this.cinsiyet,
+    required this.dogumTarihi,
+  });
 
-class HastaListesi{
+  // Veritabanına (Firestore) veri gönderirken kullanılır
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'ad': ad,
+      'soyad': soyad,
+      'email': email,
+      'adres': adres,
+      'cinsiyet': cinsiyet,
+      'dogumTarihi': dogumTarihi,
+      'role': 'hasta', // Rol tabanlı kontrol için önemli
+    };
+  }
 
-  static List<Hastalar> hastaListesi = <Hastalar>[
-    Hastalar(
-        "1",
-        "Metin",
-        "Türk",
-        "hasta@gmail.com",
-        "Eskişehir",
-        true,
-        "11/05/2005",
-        "123456"
-    ),
-  ];
-
-  static void HastaEkle(Hastalar hasta){
-    hastaListesi.add(hasta);
+  // Veritabanından veri çekerken kullanılır
+  factory Hasta.fromMap(Map<String, dynamic> map) {
+    return Hasta(
+      id: map['id'] ?? '',
+      ad: map['ad'] ?? '',
+      soyad: map['soyad'] ?? '',
+      email: map['email'] ?? '',
+      adres: map['adres'] ?? '',
+      cinsiyet: map['cinsiyet'] ?? '',
+      dogumTarihi: map['dogumTarihi'] ?? '',
+    );
   }
 }

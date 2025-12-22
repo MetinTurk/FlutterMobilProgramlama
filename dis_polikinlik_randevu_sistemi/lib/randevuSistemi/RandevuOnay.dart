@@ -10,7 +10,7 @@ class RandevuOnay extends StatelessWidget {
   final Doktor secilenDoktor;
   final DateTime secilenGun;
   final String secilenSaat;
-  final Hastalar hasta;
+  final Hasta hasta;
 
   const RandevuOnay({
     Key? key,

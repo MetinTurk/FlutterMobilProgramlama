@@ -25,25 +25,26 @@ final List<Doktor> sabitDoktorlar = [
     ad: "Dt. Ayşe Yılmaz",
     uzmanlik: "Ortodonti Uzmanı",
     fotoUrl: "https://placehold.co/100x100/4AB7D8/FFFFFF?text=Dr.+A",
-    TcKimlik: "11122233345",
-    sifre: "123456",
-    Eposta: "ayse123@gmail.com"
+    tcKimlik: "11122233345",
+    email: "ayse123@gmail.com",
+      id:"sadasdasdasdasd"
   ),
   Doktor(
     ad: "Dt. Metin Türk",
     uzmanlik: "Kanal Tedavisi ve Dolgu Uzmanı",
     fotoUrl: "https://placehold.co/100x100/005A9C/FFFFFF?text=Dr.+M",
-    TcKimlik: "11223344556",
-    sifre: "123456",
-    Eposta: "metin345@gmail.com"
+      tcKimlik: "11223344556",
+      email: "metin345@gmail.com",
+      id:"sadasdasdasdasd"
   ),
   Doktor(
       ad: "Dt. Sıla Aydin",
       uzmanlik: "Pedodonti",
       fotoUrl: "https://placehold.co/100x100/005A9C/FFFFFF?text=Dr.+M",
-      TcKimlik: "1234567890",
-      sifre: "123456",
-      Eposta: "sila88@gmail.com"
+      tcKimlik: "1234567890",
+      email: "sila88@gmail.com",
+      id:"sadasdasdasdasd"
+      //doktorları sisteme bir şekilde ekleyip deneme yap.
   ),
 ];
 
@@ -105,6 +106,7 @@ List<Randevu> mockRandevular = [
   ),
 ];
 
+
 class Kullanici{
   String adi;
   String eposta;
@@ -113,4 +115,4 @@ class Kullanici{
 
 }
 
-List<Hastalar> hastaListesi = HastaListesi.hastaListesi;
+
