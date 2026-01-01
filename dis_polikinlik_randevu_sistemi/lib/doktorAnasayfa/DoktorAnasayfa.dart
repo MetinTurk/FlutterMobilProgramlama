@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../Doktor.dart'; // Proje yapına göre import yolunu kontrol et
 import '../styleClasslar.dart';
 import '../randevuSistemi/RandevuVeriModelleri.dart';
@@ -13,10 +14,31 @@ class Doktoranasayfa extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Bugünün tarihi (Karşılaştırma için)
-    final now = DateTime.now();
+    return PopScope(
+        canPop: false, // Geri tuşuyla sayfanın kapanmasını engeller
+        onPopInvokedWithResult: (didPop, result) async {
+          if (didPop) return;
 
-    return Scaffold(
+          // Kullanıcıya çıkış onay diyaloğu gösterelim
+          final bool cikisOnay = await showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text("Uygulamadan Çıkılsın mı?"),
+              content: const Text("Çıkmak istediğinize emin misiniz?"),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Hayır")),
+                TextButton(onPressed: () => Navigator.pop(context, true), child: const Text("Evet")),
+              ],
+            ),
+          ) ?? false;
+
+          if (cikisOnay) {
+            // Eğer kullanıcı 'Evet' derse uygulamayı kapatmak için sistem seviyesinde geri gitmeye izin ver
+            // Navigator.of(context).pop(); yerine sistem çıkışı için:
+            SystemChannels.platform.invokeMethod('SystemNavigator.pop');
+          }
+        },
+        child: Scaffold(
       backgroundColor: Renkler.kAcikGri,
       body: StreamBuilder<QuerySnapshot>(
         // --- DÜZELTME: SORGUDAN ORDERBY KALDIRILDI ---
@@ -27,6 +49,7 @@ class Doktoranasayfa extends StatelessWidget {
             .where('doktor_id', isEqualTo: doktor.id)
             .snapshots(),
         builder: (context, snapshot) {
+          final now = DateTime.now();
           // 1. Veri Yükleniyor mu?
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator());
@@ -81,6 +104,7 @@ class Doktoranasayfa extends StatelessWidget {
           );
         },
       ),
+        )
     );
   }
 

@@ -4,6 +4,10 @@ import 'package:dis_polikinlik_randevu_sistemi/girisEkranlari/anaGirisEkrani.dar
 import 'package:dis_polikinlik_randevu_sistemi/hastaAnasayfa/HastaAnasayfa.dart';
 import 'package:dis_polikinlik_randevu_sistemi/hastaAnasayfa/HastaAnasayfaBottomNavigation.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'Doktor.dart';
+import 'Hastalar.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -27,60 +31,86 @@ void main() async {
 }
 
 class MyApp extends StatelessWidget {
-  MyApp({super.key});
-
-  //Hastalar h1 = Hastalar("1", "Metib", "Türk", "Hasta@gmail.com", "Eskişehir", true, "11/05/2005");
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-
+      title: 'Nova Dental',
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple)),
       locale: const Locale('tr', 'TR'),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('tr', 'TR'),
-      ],
-
-      home:  Anagirisekrani(), 
+      supportedLocales: const [Locale('tr', 'TR')],
+      // HOME KISMINI DEĞİŞTİRİYORUZ
+      home: AuthWrapper(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  MyHomePage({super.key});
-
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-
+class AuthWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(""),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        // 1. Bağlantı bekleniyor mu?
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
 
-          ],
-        ),
-      ),
+        // 2. Kullanıcı giriş yapmış mı?
+        if (snapshot.hasData && snapshot.data != null) {
+          return FutureBuilder<DocumentSnapshot>(
+            future: FirebaseFirestore.instance.collection('hastalar').doc(snapshot.data!.uid).get(),
+            builder: (context, userSnap) {
+              if (userSnap.connectionState == ConnectionState.waiting) {
+                return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              }
 
+              // Hasta koleksiyonunda varsa Hasta anasayfasına
+              if (userSnap.hasData && userSnap.data!.exists) {
+                var data = userSnap.data!.data() as Map<String, dynamic>;
+                Hasta hasta = Hasta(
+                  id: snapshot.data!.uid,
+                  ad: data['ad'] ?? "",
+                  soyad: data['soyad'] ?? "",
+                  email: data['email'] ?? "",
+                  adres: data['adres'] ?? "",
+                  cinsiyet: data['cinsiyet'] ?? "",
+                  dogumTarihi: data['dogumTarihi'] ?? "",
+                );
+                return Hastaanasayfabottomnavigation(hasta: hasta);
+              }
+
+              // Hasta değilse Doktor koleksiyonuna bak
+              return FutureBuilder<DocumentSnapshot>(
+                future: FirebaseFirestore.instance.collection('Doktorlar').doc(snapshot.data!.uid).get(),
+                builder: (context, docSnap) {
+                  if (docSnap.hasData && docSnap.data!.exists) {
+                    var data = docSnap.data!.data() as Map<String, dynamic>;
+                    Doktor doktor = Doktor(
+                      id: snapshot.data!.uid,
+                      ad: data['ad'] ?? "",
+                      uzmanlik: data['uzmanlik'] ?? "",
+                      email: data['email'] ?? "",
+                      fotoUrl: data['fotoUrl'] ?? "",
+                      tcKimlik: data['tcKimlik'] ?? "",
+                    );
+                    return Doktorbottomnavigation(doktor: doktor);
+                  }
+                  return const Anagirisekrani();
+                },
+              );
+            },
+          );
+        }
+
+        // 3. Giriş yapmamışsa Ana Giriş Ekranına
+        return const Anagirisekrani();
+      },
     );
   }
 }

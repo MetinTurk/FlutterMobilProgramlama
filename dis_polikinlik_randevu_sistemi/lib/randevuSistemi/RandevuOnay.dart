@@ -63,39 +63,48 @@ class RandevuOnay extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: () async {
-                  // --- FIREBASE KAYIT İŞLEMİ ---
-                  try {
-                    // Mevcut kullanıcı ID'sini al (Eğer auth kullanıyorsan)
-                    String uid = FirebaseAuth.instance.currentUser?.uid ?? "misafir_id";
+                  onPressed: () async {
+                    try {
+                      // 1. SON KONTROL: Bu doktorun bu saatte randevusu var mı?
+                    var cakismaKontrol = await FirebaseFirestore.instance
+                        .collection('randevular')
+                        .where('doktor_id', isEqualTo: secilenDoktor.id)
+                        .where('tarih', isEqualTo: Timestamp.fromDate(secilenGun))
+                        .where('saat', isEqualTo: secilenSaat)
+                        .where('durum', isNotEqualTo: 'IptalEdildi')
+                        .get();
 
-                    // Firestore'a ekle
+                    if (cakismaKontrol.docs.isNotEmpty) {
+                    // Eğer randevu varsa hata ver ve dur
+                    ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Üzgünüz, bu randevu az önce başkası tarafından alındı!"), backgroundColor: Colors.orange),
+                    );
+                    return;
+                    }
+
+                    // 2. KAYIT İŞLEMİ (Eğer çakışma yoksa devam et)
+                    String uid = FirebaseAuth.instance.currentUser?.uid ?? "misafir_id";
                     await FirebaseFirestore.instance.collection('randevular').add({
-                      'hizmet_adi': secilenHizmet.ad,
-                      'doktor_adi': secilenDoktor.ad,
-                      'doktor_id': secilenDoktor.id, // Doktor class'ında id alanı olmalı
-                      'hasta_id': uid,
-                      'hasta_ad_soyad': hasta.ad, // Hasta nesnesinden
-                      'tarih': Timestamp.fromDate(secilenGun),
-                      'saat': secilenSaat,
-                      'durum': 'Beklemede', // İlk kayıt beklemede
-                      'not': null,
-                      'olusturulma_tarihi': FieldValue.serverTimestamp(),
+                    'hizmet_adi': secilenHizmet.ad,
+                    'doktor_adi': secilenDoktor.ad,
+                    'doktor_id': secilenDoktor.id,
+                    'hasta_id': uid,
+                    'hasta_ad_soyad': hasta.ad,
+                    'tarih': Timestamp.fromDate(secilenGun),
+                    'saat': secilenSaat,
+                    'durum': 'Beklemede',
+                    'not': null,
+                    'olusturulma_tarihi': FieldValue.serverTimestamp(),
                     });
 
-                    // Başarılı olursa sayfaya git
                     Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (context) => RandevuSayfasi(hasta: hasta,)),
-                          (route) => route.isFirst,
+                    MaterialPageRoute(builder: (context) => RandevuSayfasi(hasta: hasta)),
+                    (route) => route.isFirst,
                     );
-
-                  } catch (e) {
-                    // Hata olursa göster
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Hata oluştu: $e"), backgroundColor: Colors.red),
-                    );
-                  }
-                },
+                    } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: $e")));
+                    }
+                  },
                 child: Text(
                   "Randevularımı Görüntüle",
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),

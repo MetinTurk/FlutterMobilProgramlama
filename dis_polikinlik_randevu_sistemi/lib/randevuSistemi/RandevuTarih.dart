@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../Doktor.dart';
@@ -108,38 +109,79 @@ class _RandevuTarihState extends State<RandevuTarih> {
         child: Padding(
           padding: const EdgeInsets.all(32.0),
           child: Text("Tarih seçildiğinde saatler burada görünecek.",
-              style: TextStyle(color: Renkler.kPasifMetin)
-          ),
+              style: TextStyle(color: Renkler.kPasifMetin)),
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0),
-      child: Wrap(
-        spacing: 12.0,
-        runSpacing: 12.0,
-        children: _musaitSaatler.map((saat) {
-          final bool isSelected = _secilenSaat == saat;
-          return ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _secilenSaat = saat;
-              });
-            },
-            style: ElevatedButton.styleFrom(
-                backgroundColor: isSelected ? Renkler.kYesilRenk : Colors.white,
-                foregroundColor: isSelected ? Colors.white : Renkler.kKoyuMavi,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                elevation: 0,
-                side: BorderSide(color: isSelected ? Colors.transparent : Renkler.kOrtaGri)
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('randevular')
+          .where('doktor_id', isEqualTo: widget.secilenDoktor.id)
+          .where('tarih', isEqualTo: Timestamp.fromDate(_secilenGun!))
+          .where('durum', isNotEqualTo: 'IptalEdildi')
+          .snapshots(),
+      builder: (context, snapshot) {
+        // 1. HATA DURUMU: İndeks hatası varsa burada kırmızı yazıyla link uyarısı çıkar
+        if (snapshot.hasError) {
+          print("Firestore Hatası: ${snapshot.error}"); // Terminale detayı basar
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Text(
+                "Hata: İndeks oluşturulması gerekiyor. Terminaldeki linke tıklayın.",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.red[700], fontSize: 13),
+              ),
             ),
-            child: Text(saat),
           );
-        }).toList(),
-      ),
+        }
+
+        // 2. YÜKLENİYOR DURUMU
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        // 3. DOLU SAATLERİ AYIKLAMA
+        // Seçilen doktor ve tarihteki mevcut randevuların saatlerini alıyoruz
+        List<String> doluSaatler = [];
+        if (snapshot.hasData) {
+          doluSaatler = snapshot.data!.docs.map((doc) => doc['saat'] as String).toList();
+        }
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: Wrap(
+            spacing: 12.0,
+            runSpacing: 12.0,
+            children: _musaitSaatler.map((saat) {
+              final bool isDolu = doluSaatler.contains(saat);
+              final bool isSelected = _secilenSaat == saat;
+
+              return SizedBox(
+                width: (MediaQuery.of(context).size.width - 64) / 3, // 3 sütunlu düzen
+                child: ElevatedButton(
+                  // Saat doluysa buton pasif (null) olur
+                  onPressed: isDolu ? null : () {
+                    setState(() {
+                      _secilenSaat = saat;
+                    });
+                  },
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: isDolu ? Colors.grey[300] : (isSelected ? Renkler.kYesilRenk : Colors.white),
+                      foregroundColor: isDolu ? Colors.grey[600] : (isSelected ? Colors.white : Renkler.kKoyuMavi),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      side: BorderSide(color: isSelected ? Colors.transparent : Renkler.kOrtaGri)
+                  ),
+                  child: Text(isDolu ? "DOLU" : saat, style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      },
     );
   }
 

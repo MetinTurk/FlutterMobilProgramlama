@@ -12,7 +12,20 @@
           "package_name": "com.example.dis_polikinlik_randevu_sistemi"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "185053276936-7oam8t9cnjc8vojb2l91va5s001d9br6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.dis_polikinlik_randevu_sistemi",
+            "certificate_hash": "a6f61eccebab20d5324c0dd6e456e34c797f4e17"
+          }
+        },
+        {
+          "client_id": "185053276936-m6a3n5tv7jaeqhk7cit49tv8hrcndh0q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAzryB7LOU8iYHqsQV4VU7z0KMQBlfHoDc"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "185053276936-m6a3n5tv7jaeqhk7cit49tv8hrcndh0q.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "185053276936-ds75mm0h3ajsjreuhp8atjekunn17m4i.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.disPolikinlikRandevuSistemi"
+              }
+            }
+          ]
         }
       }
     }

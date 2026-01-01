@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart'; // Veriyi çekmek için gerekli
+import 'package:dis_polikinlik_randevu_sistemi/girisEkranlari/GoogleProfilTamamla.dart';
 import 'package:firebase_auth/firebase_auth.dart';     // UID almak için gerekli
 import 'package:flutter/material.dart';
 import '../Hastalar.dart'; // Hastalar model sınıfının olduğu yer
@@ -91,6 +92,57 @@ class _HastagirisState extends State<Hastagiris> {
           _isLoading = false;
         });
       }
+    }
+  }
+  // --- GOOGLE İLE GİRİŞ FONKSİYONU ---
+  Future<void> _googleIleGirisYap() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final userCredential = await _authService.signInWithGoogle();
+      if (userCredential == null) return;
+
+      String uid = userCredential.user!.uid;
+
+      // Firestore'da bu hasta var mı kontrol et
+      DocumentSnapshot doc = await FirebaseFirestore.instance.collection('hastalar').doc(uid).get();
+
+      if (doc.exists) {
+        // VARSA: Direkt Anasayfaya
+        Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+        Hasta hasta = Hasta(
+          id: uid,
+          ad: data['ad'],
+          soyad: data['soyad'],
+          email: data['email'],
+          adres: data['adres'] ?? "",
+          cinsiyet: data['cinsiyet'],
+          dogumTarihi: data['dogumTarihi'],
+        );
+
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => Hastaanasayfabottomnavigation(hasta: hasta)),
+          );
+        }
+      } else {
+        // YOKSA: Bilgi Tamamlama Ekranına
+        if (mounted) {
+          Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => GoogleProfilTamamla(
+                ad: userCredential.user!.displayName ?? "",
+                email: userCredential.user!.email ?? "",
+                uid: uid,
+              ))
+          );
+        }
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      setState(() => _isLoading = false);
     }
   }
 
@@ -208,9 +260,25 @@ class _HastagirisState extends State<Hastagiris> {
                         ),
                       ),
                     ),
+
                   ),
                 ),
-
+                // Giriş Yap butonunun altına eklenebilir
+                // Giriş Yap butonunun (ElevatedButton) hemen altına ekleyebilirsin
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 10.0),
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _googleIleGirisYap,
+                    icon: Image.asset("girisEkraniResimler/google_logo.png", height: 24),
+                    label: const Text("Google ile Devam Et", style: TextStyle(color: Colors.black87)),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 50),
+                      side: const BorderSide(color: Color(0xFFD1DDE5)), // Renkler.kOrtaGri
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    ),
+                  ),
+                ),
                 TextButton(
                   onPressed: () {
                     // Şifremi unuttum logic'i buraya gelecek (AuthService'e eklenebilir)

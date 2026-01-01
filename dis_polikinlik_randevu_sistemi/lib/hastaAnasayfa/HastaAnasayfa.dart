@@ -1,6 +1,7 @@
 import 'package:dis_polikinlik_randevu_sistemi/randevuSistemi/RandevuHizmet.dart';
 import 'package:dis_polikinlik_randevu_sistemi/styleClasslar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../Hastalar.dart';
 import '../hastaAnasayfa/HizliErisimItem.dart';
@@ -59,7 +60,31 @@ class _HastaanasayfaState extends State<Hastaanasayfa> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+        canPop: false, // Geri tuşuyla sayfanın kapanmasını engeller
+        onPopInvokedWithResult: (didPop, result) async {
+          if (didPop) return;
+
+          // Kullanıcıya çıkış onay diyaloğu gösterelim
+          final bool cikisOnay = await showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text("Uygulamadan Çıkılsın mı?"),
+              content: const Text("Çıkmak istediğinize emin misiniz?"),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Hayır")),
+                TextButton(onPressed: () => Navigator.pop(context, true), child: const Text("Evet")),
+              ],
+            ),
+          ) ?? false;
+
+          if (cikisOnay) {
+            // Eğer kullanıcı 'Evet' derse uygulamayı kapatmak için sistem seviyesinde geri gitmeye izin ver
+            // Navigator.of(context).pop(); yerine sistem çıkışı için:
+            SystemChannels.platform.invokeMethod('SystemNavigator.pop');
+          }
+        },
+        child: Scaffold(
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,6 +145,7 @@ class _HastaanasayfaState extends State<Hastaanasayfa> {
           ],
         ),
       ),
+    )
     );
   }
 

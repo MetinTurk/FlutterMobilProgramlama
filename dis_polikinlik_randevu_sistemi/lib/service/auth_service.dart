@@ -1,9 +1,63 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart'; // Bu importu en üste ekle
+
+
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  final GoogleSignIn _googleSignIn = GoogleSignIn();
+
+  // --- GOOGLE KULLANICISI İÇİN FIRESTORE KAYIT FONKSİYONU ---
+  Future<void> saveGoogleUserToFirestore({
+    required String uid,
+    required String ad,
+    required String soyad,
+    required String email,
+    required String cinsiyet,
+    required String dogumTarihi,
+  }) async {
+    try {
+      // Sadece Firestore dökümanını oluşturuyoruz
+      await _firestore.collection('hastalar').doc(uid).set({
+        'id': uid,
+        'ad': ad,
+        'soyad': soyad,
+        'email': email,
+        'cinsiyet': cinsiyet,
+        'dogumTarihi': dogumTarihi,
+        'rol': 'hasta',
+        'kayitTarihi': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw "Firestore kaydı sırasında hata oluştu: $e";
+    }
+  }
+
+  // --- GOOGLE İLE GİRİŞ FONKSİYONU ---
+  Future<UserCredential?> signInWithGoogle() async {
+    try {
+      // 1. Google ile oturum açma penceresini başlat
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) return null; // Kullanıcı pencereyi kapattıysa
+
+      // 2. Kimlik doğrulama detaylarını al
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+
+      // 3. Firebase için yeni bir credential (kimlik belgesi) oluştur
+      final OAuthCredential credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      // 4. Firebase Auth ile giriş yap
+      return await _auth.signInWithCredential(credential);
+    } catch (e) {
+      throw "Google ile giriş yapılırken bir hata oluştu: $e";
+    }
+  }
 
   // --- HASTA KAYIT FONKSİYONU ---
   Future<void> registerPatient({
