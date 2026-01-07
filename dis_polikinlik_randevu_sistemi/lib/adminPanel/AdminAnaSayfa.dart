@@ -35,7 +35,7 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
       return;
     }
 
-    // 2. DOMAIN KONTROLÜ (YENİ EKLENDİ)
+    // 2. DOMAIN KONTROLÜ
     // Girilen e-posta @novadental.com ile bitmiyor ise işlemi durdur.
     if (!_emailController.text.trim().endsWith('@novadental.com')) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,9 +79,9 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
         'kayitTarihi': FieldValue.serverTimestamp(),
       });
 
-      // İkincil uygulamayı temizle (İşimiz bitti)
+      // İkincil uygulamayı temizle
       await secondaryApp.delete();
-      secondaryApp = null; // null'a çekelim ki finally bloğunda tekrar silmeye çalışmasın
+      secondaryApp = null;
 
       if (mounted) {
         // Başarı mesajı
@@ -89,7 +89,7 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
           const SnackBar(content: Text("Doktor başarıyla oluşturuldu! Panelden çıkılıyor..."), backgroundColor: Colors.green),
         );
 
-        // 3. PANELİ KAPATMA (YENİ EKLENDİ)
+        // 3. PANELİ KAPATMA
         // İşlem başarılı olduğu için Admin Paneli sayfasını kapatıp Ayarlar'a dönüyoruz.
         Navigator.pop(context);
       }
@@ -140,7 +140,7 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
             _buildTextField(_tcController, "TC Kimlik No", Icons.badge, keyboard: TextInputType.number),
             const SizedBox(height: 10),
 
-            // Mail alanında kullanıcıya ipucu vermek için hintText ve helperText ekledim
+
             TextField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,

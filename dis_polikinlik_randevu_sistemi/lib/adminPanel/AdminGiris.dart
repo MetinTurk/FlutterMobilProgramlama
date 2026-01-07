@@ -14,8 +14,6 @@ class _AdminGirisState extends State<AdminGiris> {
   final _sifreController = TextEditingController();
 
   void _adminGirisYap() {
-    // Admin kullanıcı adı: admin@novadental.com
-    // Admin şifresi: 123456
 
     if (_emailController.text == "admin@novadental.com" && _sifreController.text == "123456") {
       Navigator.pushReplacement(
@@ -37,9 +35,8 @@ class _AdminGirisState extends State<AdminGiris> {
           centerTitle: true,
           backgroundColor: Renkler.kKoyuMavi
       ),
-      // --- DÜZELTME BURADA BAŞLIYOR ---
-      body: Center( // İçeriği ortalar
-        child: SingleChildScrollView( // Klavye açılınca kaydırmayı sağlar
+      body: Center(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

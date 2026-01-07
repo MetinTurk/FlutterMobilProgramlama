@@ -38,9 +38,6 @@ class _AnagirisekraniState extends State<Anagirisekrani> {
           SafeArea(
             child: Column(
               children: [
-                // --- DÜZELTME BURADA ---
-                // Ekran yüksekliğinin %18'i kadar boşluk bırakıyoruz.
-                // Bu sayede "NOVA DENTAL" yazısı, arkaplandaki diş logosunun altına iner.
                 SizedBox(height: ekranYuksekligi * 0.18),
 
                 // --- LOGO YAZISI ---
