@@ -158,16 +158,7 @@ class _AnagirisekraniState extends State<Anagirisekrani> {
                       ),
                     ),
 
-                    // Gizli Admin Butonu (Sağ altta)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 20.0),
-                      child: IconButton(
-                        icon: Icon(Icons.admin_panel_settings_outlined, size: 20, color: Colors.grey[400]),
-                        onPressed: () {
-                          Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminGiris()));
-                        },
-                      ),
-                    ),
+
                   ],
                 ),
 
