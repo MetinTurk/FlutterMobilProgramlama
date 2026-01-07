@@ -1,3 +1,4 @@
+import 'package:dis_polikinlik_randevu_sistemi/adminPanel/AdminGiris.dart';
 import 'package:dis_polikinlik_randevu_sistemi/girisEkranlari/DoktorGiris.dart';
 import 'package:dis_polikinlik_randevu_sistemi/girisEkranlari/HastaGiris.dart';
 import 'package:dis_polikinlik_randevu_sistemi/styleClasslar.dart';

@@ -204,174 +204,205 @@ class _HastagirisState extends State<Hastagiris> {
 
   @override
   Widget build(BuildContext context) {
-    // MediaQuery build içinde tanımlanmalı ki ekran dönünce güncellensin
     var ekranBilgisi = MediaQuery.of(context);
     final double ekranYuksekligi = ekranBilgisi.size.height;
     final double ekranGenisligi = ekranBilgisi.size.width;
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        child: Container(
-          // Ekran yüksekliğini tam kaplaması için constraint ekleyebiliriz
-          height: ekranYuksekligi,
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage("girisEkraniResimler/arkaplan2.png"),
-              fit: BoxFit.cover,
+
+      // 1. KRİTİK AYAR: Bunu false yapınca klavye ekranı sıkıştırmaz, böylece odak kaybı ve titreme olmaz.
+      resizeToAvoidBottomInset: false,
+
+      body: Stack(
+        children: [
+          // 2. KATMAN: ARKAPLAN RESMİ (Sabit durur, klavyeden etkilenmez)
+          Container(
+            height: ekranYuksekligi,
+            width: ekranGenisligi,
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage("girisEkraniResimler/arkaplan2.png"),
+                fit: BoxFit.cover,
+              ),
             ),
           ),
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                    width: ekranGenisligi * 0.6,
-                    height: ekranYuksekligi * 0.3, // Biraz küçülttüm taşmasın diye
-                    child: Image.asset("girisEkraniResimler/novadental.png")),
 
-                Padding(
-                  padding: const EdgeInsets.only(top: 5.0, bottom: 40.0),
-                  child: const Text(
-                    "Gülümsemenize Değer Katıyoruz",
-                    style: TextStyle(
-                        color: Color(0xFF00695C),
-                        fontWeight: FontWeight.bold
-                    ),
-                  ),
-                ),
+          // 3. KATMAN: İÇERİK (Klavye açılınca scroll edilebilir olur)
+          Positioned.fill(
+            child: SingleChildScrollView(
+              // Klavye açıldığında altta kalan alan kadar boşluk (padding) ekle
+              padding: EdgeInsets.only(bottom: MediaQuery
+                  .of(context)
+                  .viewInsets
+                  .bottom),
 
-                // E-posta TextField
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ekranYuksekligi / 25,
-                    vertical: ekranYuksekligi / 80,
-                  ),
-                  child: Material(
-                    elevation: 10.0,
-                    shadowColor: Colors.blueGrey.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(10.0),
-                    color: Colors.white,
-                    child: TextField(
-                      controller: tfEposta,
-                      keyboardType: TextInputType.emailAddress, // Klavye tipi
-                      decoration: const InputDecoration(
-                        hintText: "E-posta Adresiniz",
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                        prefixIcon: Icon(Icons.email, color: Colors.grey),
+              child: Container(
+                // İçeriği ortalamak için ekran yüksekliği kadar alan veriyoruz
+                height: ekranYuksekligi,
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // --- LOGO VE YAZILAR ---
+                      SizedBox(
+                          width: ekranGenisligi * 0.6,
+                          height: ekranYuksekligi * 0.3,
+                          child: Image.asset(
+                              "girisEkraniResimler/novadental.png")
                       ),
-                    ),
-                  ),
-                ),
 
-                // Şifre TextField
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ekranYuksekligi / 25,
-                    vertical: ekranYuksekligi / 80,
-                  ),
-                  child: Material(
-                    elevation: 10.0,
-                    shadowColor: Colors.blueGrey.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(10.0),
-                    color: Colors.white,
-                    child: TextField(
-                      controller: tfSifre,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        hintText: "Şifreniz",
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                        prefixIcon: Icon(Icons.lock, color: Colors.grey),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // GİRİŞ YAP BUTONU
-                Padding(
-                  padding: EdgeInsets.all(ekranYuksekligi / 30),
-                  child: SizedBox(
-                    width: ekranGenisligi / 1.2,
-                    height: ekranYuksekligi / 14, // Biraz daha standart buton boyutu
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _girisYap, // Yüklenirken tıklama kapalı
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF005A9C),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30)
-                          )
-                      ),
-                      child: _isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : Text(
-                        "Giriş Yap",
-                        style: TextStyle(
-                            fontSize: ekranGenisligi / 25,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5.0, bottom: 40.0),
+                        child: const Text(
+                          "Gülümsemenize Değer Katıyoruz",
+                          style: TextStyle(
+                              color: Color(0xFF00695C),
+                              fontWeight: FontWeight.bold
+                          ),
                         ),
                       ),
-                    ),
 
-                  ),
-                ),
-                // Giriş Yap butonunun altına eklenebilir
-                // Giriş Yap butonunun (ElevatedButton) hemen altına ekleyebilirsin
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 10.0),
-                  child: OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _googleIleGirisYap,
-                    icon: Image.asset("girisEkraniResimler/google_logo.png", height: 24),
-                    label: const Text("Google ile Devam Et", style: TextStyle(color: Colors.black87)),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 50),
-                      side: const BorderSide(color: Color(0xFFD1DDE5)), // Renkler.kOrtaGri
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    _sifreSifirlamaPenceresiAc();
-                    print("Şifremi unuttuma basıldı");
-                  },
-                  child: Text(
-                    "Şifremi Unuttum",
-                    style: TextStyle(
-                      color: const Color(0xFF9AA8B6),
-                      fontWeight: FontWeight.bold,
-                      fontSize: ekranGenisligi / 30,
-                    ),
-                  ),
-                ),
+                      // --- E-POSTA ALANI ---
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ekranYuksekligi / 25,
+                          vertical: ekranYuksekligi / 80,
+                        ),
+                        child: Material(
+                          elevation: 10.0,
+                          shadowColor: Colors.blueGrey.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(10.0),
+                          color: Colors.white,
+                          child: TextField(
+                            controller: tfEposta,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              hintText: "E-posta Adresiniz",
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 15),
+                              prefixIcon: Icon(Icons.email, color: Colors.grey),
+                            ),
+                          ),
+                        ),
+                      ),
 
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const Hastakayitol(),
-                        ));
-                  },
-                  child: Text(
-                    "Hesabın yok mu? Kayıt ol",
-                    style: TextStyle(
-                      color: const Color(0xFF005A9C),
-                      fontWeight: FontWeight.bold,
-                      fontSize: ekranGenisligi / 30,
-                    ),
+                      // --- ŞİFRE ALANI ---
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ekranYuksekligi / 25,
+                          vertical: ekranYuksekligi / 80,
+                        ),
+                        child: Material(
+                          elevation: 10.0,
+                          shadowColor: Colors.blueGrey.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(10.0),
+                          color: Colors.white,
+                          child: TextField(
+                            controller: tfSifre,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              hintText: "Şifreniz",
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 15),
+                              prefixIcon: Icon(Icons.lock, color: Colors.grey),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // --- GİRİŞ BUTONU ---
+                      Padding(
+                        padding: EdgeInsets.all(ekranYuksekligi / 30),
+                        child: SizedBox(
+                          width: ekranGenisligi / 1.2,
+                          height: ekranYuksekligi / 14,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _girisYap,
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF005A9C),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(30)
+                                )
+                            ),
+                            child: _isLoading
+                                ? const CircularProgressIndicator(
+                                color: Colors.white)
+                                : Text(
+                              "Giriş Yap",
+                              style: TextStyle(
+                                  fontSize: ekranGenisligi / 25,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // --- GOOGLE İLE GİRİŞ ---
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 25.0, vertical: 10.0),
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading ? null : _googleIleGirisYap,
+                          icon: Image.asset(
+                              "girisEkraniResimler/google_logo.png",
+                              height: 24),
+                          label: const Text("Google ile Devam Et",
+                              style: TextStyle(color: Colors.black87)),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 50),
+                            side: const BorderSide(color: Color(0xFFD1DDE5)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(30)),
+                          ),
+                        ),
+                      ),
+
+                      // --- LİNKLER (Şifremi Unuttum & Kayıt Ol) ---
+                      TextButton(
+                        onPressed: _sifreSifirlamaPenceresiAc,
+                        child: Text(
+                          "Şifremi Unuttum",
+                          style: TextStyle(
+                            color: const Color(0xFF9AA8B6),
+                            fontWeight: FontWeight.bold,
+                            fontSize: ekranGenisligi / 30,
+                          ),
+                        ),
+                      ),
+
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const Hastakayitol(),
+                              ));
+                        },
+                        child: Text(
+                          "Hesabın yok mu? Kayıt ol",
+                          style: TextStyle(
+                            color: const Color(0xFF005A9C),
+                            fontWeight: FontWeight.bold,
+                            fontSize: ekranGenisligi / 30,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 15)
+                    ],
                   ),
                 ),
-                const SizedBox(height: 15)
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

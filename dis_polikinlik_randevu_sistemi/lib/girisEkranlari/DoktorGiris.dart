@@ -5,9 +5,6 @@ import 'package:dis_polikinlik_randevu_sistemi/styleClasslar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-// Eğer RandevuVeriModelleri'ni artık kullanmıyorsak silebilirsin
-// import '../randevuSistemi/RandevuVeriModelleri.dart';
-
 class Doktorgiris extends StatefulWidget {
   const Doktorgiris({super.key});
 
@@ -16,11 +13,11 @@ class Doktorgiris extends StatefulWidget {
 }
 
 class _DoktorgirisState extends State<Doktorgiris> {
-  // Controller isimlerini amaca uygun güncelledim
+  // Controller isimleri
   var tfEmail = TextEditingController();
   var tfsifre = TextEditingController();
 
-  // Yükleniyor animasyonu için durum değişkeni
+  // Yükleniyor animasyonu
   bool isLoading = false;
 
   // Giriş Fonksiyonu
@@ -36,7 +33,6 @@ class _DoktorgirisState extends State<Doktorgiris> {
     }
 
     // 1. ADIM: DOMAIN KONTROLÜ
-    // Mail adresi @novadental.com ile bitiyor mu?
     if (!girilenEmail.endsWith("@novadental.com")) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -44,7 +40,7 @@ class _DoktorgirisState extends State<Doktorgiris> {
           backgroundColor: Colors.red,
         ),
       );
-      return; // Fonksiyonu burada durduruyoruz
+      return;
     }
 
     setState(() {
@@ -59,7 +55,6 @@ class _DoktorgirisState extends State<Doktorgiris> {
       );
 
       // 3. ADIM: DOKTOR VERİSİNİ FIRESTORE'DAN ÇEKME
-      // 'Doktorlar' koleksiyonundan giriş yapan kullanıcının verisini alıyoruz.
       DocumentSnapshot docSnapshot = await FirebaseFirestore.instance
           .collection('Doktorlar')
           .doc(userCredential.user!.uid)
@@ -68,18 +63,15 @@ class _DoktorgirisState extends State<Doktorgiris> {
       if (docSnapshot.exists) {
         Map<String, dynamic> doktorData = docSnapshot.data() as Map<String, dynamic>;
 
-        // Gelen veriyi Doktor nesnesine çeviriyoruz
-        // Firestore'dan gelen veriyi senin Doktor modeline çeviriyoruz
         Doktor girisYapanDoktor = Doktor(
-          id: userCredential.user!.uid, // Auth'dan gelen ID
-          ad: doktorData['ad'] ?? "", // Firestore'daki 'ad' alanı
-          tcKimlik: doktorData['tcKimlik'] ?? "", // Modelde tcKimlik küçük harfle başlıyor
+          id: userCredential.user!.uid,
+          ad: doktorData['ad'] ?? "",
+          tcKimlik: doktorData['tcKimlik'] ?? "",
           email: doktorData['email'] ?? "",
-          uzmanlik: doktorData['uzmanlik'] ?? "Genel Diş Hekimi", // Eğer boşsa varsayılan
-          fotoUrl: doktorData['fotoUrl'] ?? "", // Resim yoksa boş string
+          uzmanlik: doktorData['uzmanlik'] ?? "Genel Diş Hekimi",
+          fotoUrl: doktorData['fotoUrl'] ?? "",
         );
 
-        // Başarılı giriş
         if (mounted) {
           Navigator.pushReplacement(
             context,
@@ -89,7 +81,6 @@ class _DoktorgirisState extends State<Doktorgiris> {
           );
         }
       } else {
-        // Auth başarılı ama Firestore'da kaydı yoksa (Güvenlik önlemi)
         await FirebaseAuth.instance.signOut();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("Doktor kaydı bulunamadı!")),
@@ -116,6 +107,7 @@ class _DoktorgirisState extends State<Doktorgiris> {
       }
     }
   }
+
   // --- DOKTOR ŞİFRE SIFIRLAMA PENCERESİ ---
   void _sifreSifirlamaPenceresiAc() {
     TextEditingController _resetEmailController = TextEditingController();
@@ -149,7 +141,6 @@ class _DoktorgirisState extends State<Doktorgiris> {
             onPressed: () async {
               String girilenEmail = _resetEmailController.text.trim();
 
-              // 1. BOŞ KONTROLÜ
               if (girilenEmail.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text("Lütfen e-posta adresinizi girin.")),
@@ -157,24 +148,20 @@ class _DoktorgirisState extends State<Doktorgiris> {
                 return;
               }
 
-              // 2. UZANTI KONTROLÜ (GÜVENLİK)
-              // Eğer e-posta '@novadental.com' ile BİTMİYORSA hata ver ve durdur.
               if (!girilenEmail.endsWith('@novadental.com')) {
-                Navigator.pop(context); // Pencereyi kapat
+                Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                       content: Text("Hata: Sadece @novadental.com uzantılı doktor hesapları işlem yapabilir."),
                       backgroundColor: Colors.red
                   ),
                 );
-                return; // Kodun geri kalanını çalıştırma
+                return;
               }
 
-              // 3. FIREBASE İŞLEMİ
               try {
                 await FirebaseAuth.instance.sendPasswordResetEmail(email: girilenEmail);
-
-                Navigator.pop(context); // Pencereyi kapat
+                Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text("Sıfırlama bağlantısı kurumsal adresinize gönderildi!"), backgroundColor: Renkler.kYesilRenk),
                 );
@@ -200,145 +187,160 @@ class _DoktorgirisState extends State<Doktorgiris> {
 
     return Scaffold(
       backgroundColor: Colors.grey[100],
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 23),
-          child: Container(
-            height: ekranYuksekligi, // Arkaplanın tüm ekranı kaplaması için
+      // 1. ÖNEMLİ: Klavye açılınca ekranı sıkıştırma diyoruz
+      resizeToAvoidBottomInset: false,
+
+      // 2. ÖNEMLİ: Stack kullanıyoruz (Arkaplan sabit, içerik kayar)
+      body: Stack(
+        children: [
+          // KATMAN 1: Arkaplan Resmi
+          Container(
+            height: ekranYuksekligi,
+            width: ekranGenisligi,
             decoration: BoxDecoration(
               image: DecorationImage(
                 image: AssetImage("girisEkraniResimler/arkaplan.png"),
                 fit: BoxFit.cover,
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 35),
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4.0),
-                            child: Image.asset("girisEkraniResimler/doktorkadin.png"),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4.0),
-                            child: Image.asset("girisEkraniResimler/doktorerkek.png"),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 5.0, bottom: 40.0),
-                      child: Text(
-                        "Hekim Girişi",
-                        style: TextStyle(
-                          color: Colors.indigo[700],
-                          fontSize: 24.0,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+          ),
 
-                    // --- MAİL GİRİŞ ALANI ---
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: ekranYuksekligi / 25,
-                        vertical: ekranYuksekligi / 80,
+          // KATMAN 2: İçerik
+          Positioned.fill(
+            child: SingleChildScrollView(
+              // Klavye açılınca alttan boşluk bırak (Padding)
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Container(
+                // İçeriği dikeyde ortalamak için ekran yüksekliği kadar yer veriyoruz
+                height: ekranYuksekligi,
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // --- DOKTOR RESİMLERİ ---
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4.0),
+                                child: Image.asset("girisEkraniResimler/doktorkadin.png"),
+                              ),
+                            ),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4.0),
+                                child: Image.asset("girisEkraniResimler/doktorerkek.png"),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Material(
-                        elevation: 10.0,
-                        shadowColor: Colors.blueGrey.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(10.0),
-                        color: Colors.white,
-                        child: TextField(
-                          controller: tfEmail,
-                          keyboardType: TextInputType.emailAddress, // Klavye mail için açılır
-                          decoration: InputDecoration(
-                            hintText: "Kurumsal E-posta",
-                            helperText: "*Sadece @novadental.com",
-                            helperStyle: TextStyle(color: Colors.indigo),
-                            prefixIcon: Icon(Icons.email_outlined, color: Colors.indigo),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5.0, bottom: 40.0),
+                        child: Text(
+                          "Hekim Girişi",
+                          style: TextStyle(
+                            color: Colors.indigo[700],
+                            fontSize: 24.0,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                    ),
 
-                    // --- ŞİFRE GİRİŞ ALANI ---
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: ekranYuksekligi / 25,
-                        vertical: ekranYuksekligi / 80,
-                      ),
-                      child: Material(
-                        elevation: 10.0,
-                        shadowColor: Colors.blueGrey.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(10.0),
-                        color: Colors.white,
-                        child: TextField(
-                          controller: tfsifre,
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            hintText: "Şifre",
-                            prefixIcon: Icon(Icons.lock_outline, color: Colors.indigo),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                      // --- MAİL GİRİŞ ALANI ---
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ekranYuksekligi / 25,
+                          vertical: ekranYuksekligi / 80,
+                        ),
+                        child: Material(
+                          elevation: 10.0,
+                          shadowColor: Colors.blueGrey.withOpacity(0.3), // withOpacity kullandım
+                          borderRadius: BorderRadius.circular(10.0),
+                          color: Colors.white,
+                          child: TextField(
+                            controller: tfEmail,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: InputDecoration(
+                              hintText: "Kurumsal E-posta",
+                              helperText: "*Sadece @novadental.com",
+                              helperStyle: TextStyle(color: Colors.indigo),
+                              prefixIcon: Icon(Icons.email_outlined, color: Colors.indigo),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                            ),
                           ),
                         ),
                       ),
-                    ),
 
-                    TextButton(
-                      onPressed: () {
-                        print("Şifremi unuttuma basıldı");
-                        _sifreSifirlamaPenceresiAc();
-                        // Buraya şifre sıfırlama ekranı eklenebilir
-                      },
-                      child: Text(
-                        "Şifremi Unuttum",
-                        style: TextStyle(
-                          color: Colors.black45,
-                          fontWeight: FontWeight.bold,
-                          fontSize: ekranGenisligi / 30,
+                      // --- ŞİFRE GİRİŞ ALANI ---
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ekranYuksekligi / 25,
+                          vertical: ekranYuksekligi / 80,
                         ),
-                      ),
-                    ),
-
-                    // --- GİRİŞ BUTONU ---
-                    Padding(
-                      padding: EdgeInsets.all(ekranYuksekligi / 30),
-                      child: SizedBox(
-                        width: ekranGenisligi / 1.2,
-                        height: ekranYuksekligi / 12,
-                        child: ElevatedButton(
-                          onPressed: isLoading ? null : doktorGirisYap, // Yükleniyorsa buton çalışmaz
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
-                          child: isLoading
-                              ? CircularProgressIndicator(color: Colors.white)
-                              : Text(
-                            "Giriş Yap",
-                            style: TextStyle(fontSize: ekranGenisligi / 25, color: Colors.white),
+                        child: Material(
+                          elevation: 10.0,
+                          shadowColor: Colors.blueGrey.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(10.0),
+                          color: Colors.white,
+                          child: TextField(
+                            controller: tfsifre,
+                            obscureText: true,
+                            decoration: InputDecoration(
+                              hintText: "Şifre",
+                              prefixIcon: Icon(Icons.lock_outline, color: Colors.indigo),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    SizedBox(height: 65)
-                  ],
+
+                      TextButton(
+                        onPressed: _sifreSifirlamaPenceresiAc,
+                        child: Text(
+                          "Şifremi Unuttum",
+                          style: TextStyle(
+                            color: Colors.black45,
+                            fontWeight: FontWeight.bold,
+                            fontSize: ekranGenisligi / 30,
+                          ),
+                        ),
+                      ),
+
+                      // --- GİRİŞ BUTONU ---
+                      Padding(
+                        padding: EdgeInsets.all(ekranYuksekligi / 30),
+                        child: SizedBox(
+                          width: ekranGenisligi / 1.2,
+                          height: ekranYuksekligi / 12,
+                          child: ElevatedButton(
+                            onPressed: isLoading ? null : doktorGirisYap,
+                            style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
+                            child: isLoading
+                                ? CircularProgressIndicator(color: Colors.white)
+                                : Text(
+                              "Giriş Yap",
+                              style: TextStyle(fontSize: ekranGenisligi / 25, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: 65)
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
