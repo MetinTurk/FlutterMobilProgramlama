@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dis_polikinlik_randevu_sistemi/Doktor.dart';
 import 'package:dis_polikinlik_randevu_sistemi/doktorAnasayfa/doktorBottomNavigation.dart';
+import 'package:dis_polikinlik_randevu_sistemi/styleClasslar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -115,6 +116,81 @@ class _DoktorgirisState extends State<Doktorgiris> {
       }
     }
   }
+  // --- DOKTOR ŞİFRE SIFIRLAMA PENCERESİ ---
+  void _sifreSifirlamaPenceresiAc() {
+    TextEditingController _resetEmailController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Şifre Sıfırlama"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text("Lütfen kurumsal e-posta adresinizi giriniz."),
+            SizedBox(height: 10),
+            TextField(
+              controller: _resetEmailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                hintText: "isim@novadental.com",
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text("İptal", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Renkler.kKoyuMavi),
+            onPressed: () async {
+              String girilenEmail = _resetEmailController.text.trim();
+
+              // 1. BOŞ KONTROLÜ
+              if (girilenEmail.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("Lütfen e-posta adresinizi girin.")),
+                );
+                return;
+              }
+
+              // 2. UZANTI KONTROLÜ (GÜVENLİK)
+              // Eğer e-posta '@novadental.com' ile BİTMİYORSA hata ver ve durdur.
+              if (!girilenEmail.endsWith('@novadental.com')) {
+                Navigator.pop(context); // Pencereyi kapat
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                      content: Text("Hata: Sadece @novadental.com uzantılı doktor hesapları işlem yapabilir."),
+                      backgroundColor: Colors.red
+                  ),
+                );
+                return; // Kodun geri kalanını çalıştırma
+              }
+
+              // 3. FIREBASE İŞLEMİ
+              try {
+                await FirebaseAuth.instance.sendPasswordResetEmail(email: girilenEmail);
+
+                Navigator.pop(context); // Pencereyi kapat
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("Sıfırlama bağlantısı kurumsal adresinize gönderildi!"), backgroundColor: Renkler.kYesilRenk),
+                );
+              } catch (e) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("Hata: Kullanıcı bulunamadı veya bir sorun oluştu."), backgroundColor: Colors.red),
+                );
+              }
+            },
+            child: Text("Gönder", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +301,7 @@ class _DoktorgirisState extends State<Doktorgiris> {
                     TextButton(
                       onPressed: () {
                         print("Şifremi unuttuma basıldı");
+                        _sifreSifirlamaPenceresiAc();
                         // Buraya şifre sıfırlama ekranı eklenebilir
                       },
                       child: Text(

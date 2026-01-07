@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart'; // Veriyi çekmek için gerekli
 import 'package:dis_polikinlik_randevu_sistemi/girisEkranlari/GoogleProfilTamamla.dart';
+import 'package:dis_polikinlik_randevu_sistemi/styleClasslar.dart';
 import 'package:firebase_auth/firebase_auth.dart';     // UID almak için gerekli
 import 'package:flutter/material.dart';
 import '../Hastalar.dart'; // Hastalar model sınıfının olduğu yer
@@ -93,6 +94,61 @@ class _HastagirisState extends State<Hastagiris> {
         });
       }
     }
+  }
+
+  void _sifreSifirlamaPenceresiAc() {
+    TextEditingController _resetEmailController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Şifre Sıfırlama"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text("Lütfen kayıtlı e-posta adresinizi girin. Size bir sıfırlama bağlantısı göndereceğiz."),
+            SizedBox(height: 10),
+            TextField(
+              controller: _resetEmailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                hintText: "E-posta adresiniz",
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context), // İptal
+            child: Text("İptal", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Renkler.kKoyuMavi),
+            onPressed: () async {
+              if (_resetEmailController.text.isNotEmpty) {
+                try {
+                  // Servisi çağır (AuthService örneğin varsa onu kullan, yoksa direkt instance)
+                  await FirebaseAuth.instance.sendPasswordResetEmail(email: _resetEmailController.text.trim());
+
+                  Navigator.pop(context); // Pencereyi kapat
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Sıfırlama bağlantısı e-posta adresinize gönderildi!"), backgroundColor: Renkler.kYesilRenk),
+                  );
+                } catch (e) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Hata: Bu e-posta ile kayıtlı kullanıcı bulunamadı."), backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
+            child: Text("Gönder", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
   }
   // --- GOOGLE İLE GİRİŞ FONKSİYONU ---
   Future<void> _googleIleGirisYap() async {
@@ -281,7 +337,7 @@ class _HastagirisState extends State<Hastagiris> {
                 ),
                 TextButton(
                   onPressed: () {
-                    // Şifremi unuttum logic'i buraya gelecek (AuthService'e eklenebilir)
+                    _sifreSifirlamaPenceresiAc();
                     print("Şifremi unuttuma basıldı");
                   },
                   child: Text(

@@ -91,7 +91,16 @@ class AuthService {
       throw e.message ?? "Bir hata oluştu";
     }
   }
-
+  // Şifre Sıfırlama Maili Gönder
+  Future<void> passwordReset(String email) async {
+    try {
+      // _firebaseAuth yerine FirebaseAuth.instance kullanıyoruz
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+    } catch (e) {
+      // Hata olursa fırlat
+      throw e;
+    }
+  }
   // --- GİRİŞ YAPMA FONKSİYONU (Artık sınıfın içinde) ---
   Future<void> signIn(String email, String password) async {
     try {
