@@ -2,11 +2,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import '../styleClasslar.dart';
-import '../randevuSistemi/RandevuVeriModelleri.dart';
+import '../randevuSistemi/RandevuVeriModelleri.dart'; // Randevu ve Recete modelleri burada
+import '../Doktor.dart'; // Doktor modeli burada
 import 'package:intl/intl.dart';
 
 class Doktorrandevular extends StatefulWidget {
-  const Doktorrandevular({Key? key}) : super(key: key);
+  // GİRİŞ YAPAN DOKTORU ARTIK BURAYA ALIYORUZ
+  final Doktor doktor;
+
+  const Doktorrandevular({Key? key, required this.doktor}) : super(key: key);
 
   @override
   _DoktorrandevularState createState() => _DoktorrandevularState();
@@ -16,7 +20,7 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
   int _seciliSegment = 0;
   final DateFormat _tarihFormatlayici = DateFormat('d MMMM y', 'tr_TR');
 
-  // Firestore üzerinde randevu durumunu güncelleme (Onay/Red)
+  // Randevu durumu güncelleme
   Future<void> _randevuDurumGuncelle(String docId, String yeniDurum) async {
     await FirebaseFirestore.instance
         .collection('randevular')
@@ -24,9 +28,9 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
         .update({'durum': yeniDurum});
   }
 
+  // Reçete Yazma Popup'ı
   void _receteYazPopupAc(Randevu randevu) {
     TextEditingController receteController = TextEditingController();
-    // Benzersiz reçete numarası üretimi
     String yeniReceteNo = "R-${DateTime.now().millisecondsSinceEpoch}";
 
     showDialog(
@@ -49,7 +53,8 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Renkler.kYesilRenk),
             onPressed: () async {
-              // 1. Reçeteyi Firestore'a kaydet
+              // Recete modeline uygun map oluşturuyoruz
+              // Senin Recete.toMap() fonksiyonunla uyumlu
               await FirebaseFirestore.instance.collection('receteler').add({
                 'randevu_id': randevu.id,
                 'hasta_id': randevu.hastaId,
@@ -61,7 +66,7 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
                 'ilaclar_ve_notlar': receteController.text,
               });
 
-              // 2. Randevu durumunu 'Gecmis' yap (Tamamlandı demek)
+              // Randevuyu 'Gecmis' yap
               await _randevuDurumGuncelle(randevu.id!, 'Gecmis');
 
               Navigator.pop(context);
@@ -81,11 +86,11 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
     return Scaffold(
       backgroundColor: Renkler.kAcikGri,
       appBar: AppBar(
-        title: Text("Randevular", style: TextStyle(color: Renkler.kAntrasit, fontWeight: FontWeight.bold)),
+        title: Text("Randevularım", style: TextStyle(color: Renkler.kAntrasit, fontWeight: FontWeight.bold)),
         backgroundColor: Renkler.kAcikGri,
         elevation: 0,
         centerTitle: true,
-        automaticallyImplyLeading: false, // Geri okunu kaldırdık (Siyah ekran önlemi)
+        automaticallyImplyLeading: false,
       ),
       body: Column(
         children: [
@@ -94,7 +99,10 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('randevular')
-              // .orderBy('tarih') <-- Bunu kaldırdık, sıralamayı Dart tarafında yapacağız
+              // --- KRİTİK DÜZELTME BURADA ---
+              // Senin RandevuVeriModelleri.dart dosyan 'doktor_id' olarak kaydediyor.
+              // Biz de burada 'doktor_id' anahtarına göre filtreliyoruz.
+                  .where('doktor_id', isEqualTo: widget.doktor.id)
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -105,12 +113,12 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
                   return _buildBosListeKarti();
                 }
 
-                // 1. Verileri Çek
+                // Verileri Modele Çevir
                 final tumRandevular = snapshot.data!.docs.map((doc) {
                   return Randevu.fromMap(doc.data() as Map<String, dynamic>, doc.id);
                 }).toList();
 
-                // 2. Tarih + Saat Birleştirme Fonksiyonu
+                // Tarih Sıralama Yardımcısı
                 DateTime randevuTamZamani(Randevu r) {
                   try {
                     var saatParcalari = r.saat.split(':');
@@ -126,8 +134,7 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
                   }
                 }
 
-                // 3. Sıralama (Yakın tarih en üstte olsun istiyorsan)
-                // Doktor için: Yaklaşanlar en üstte dursun (Artan sıralama)
+                // Sıralama
                 tumRandevular.sort((a, b) {
                   return randevuTamZamani(a).compareTo(randevuTamZamani(b));
                 });
@@ -135,11 +142,9 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
                 List<Randevu> gosterilecekler;
                 final now = DateTime.now();
 
-                // 4. Filtreleme Mantığı
+                // Filtreleme (Gelecek / Geçmiş)
                 if (_seciliSegment == 0) {
-                  // --- GELECEK RANDEVULAR ---
-                  // Zamanı gelmemiş OLANLAR
-                  // VE İptal edilmemiş/Tamamlanmamış OLANLAR
+                  // GELECEK
                   gosterilecekler = tumRandevular.where((r) {
                     DateTime tamZaman = randevuTamZamani(r);
                     return tamZaman.isAfter(now) &&
@@ -147,17 +152,13 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
                         r.durum != 'Gecmis';
                   }).toList();
                 } else {
-                  // --- GEÇMİŞ RANDEVULAR ---
-                  // Zamanı geçmiş OLANLAR
-                  // VEYA Durumu İptal/Geçmiş OLANLAR (Tarihi ileri olsa bile arşivde dursun)
+                  // GEÇMİŞ
                   gosterilecekler = tumRandevular.where((r) {
                     DateTime tamZaman = randevuTamZamani(r);
                     return tamZaman.isBefore(now) ||
                         r.durum == 'IptalEdildi' ||
                         r.durum == 'Gecmis';
                   }).toList();
-
-                  // Geçmiş listesini ters çevirelim ki en son biten en üstte olsun
                   gosterilecekler = gosterilecekler.reversed.toList();
                 }
 
@@ -261,7 +262,6 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
             SizedBox(height: 4),
             Text("Hizmet: ${randevu.hizmetAdi}", style: TextStyle(color: Renkler.kPasifMetin)),
 
-            // Eğer Onaylıysa "Tamamla" butonu görünsün
             if (durumEnum == RandevuDurum.Onaylandi)
               Padding(
                 padding: const EdgeInsets.only(top: 12.0),
@@ -276,7 +276,6 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
                 ),
               ),
 
-            // Eğer Beklemedeyse "Onayla/Reddet" butonları görünsün
             if (durumEnum == RandevuDurum.Beklemede)
               Padding(
                 padding: const EdgeInsets.only(top: 12.0),

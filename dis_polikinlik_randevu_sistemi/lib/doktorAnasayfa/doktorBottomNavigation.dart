@@ -22,7 +22,7 @@ class _DoktorbottomnavigationState extends State<Doktorbottomnavigation> {
 
   late var sayafListesi = [
     Doktoranasayfa(doktor: widget.doktor,),
-    Doktorrandevular(),
+    Doktorrandevular(doktor: widget.doktor,),
     Ayarlar(kullanici: Kullanici(widget.doktor.ad.toString(),widget.doktor.email.toString()))];
   int secilenIndeks = 0;
 
