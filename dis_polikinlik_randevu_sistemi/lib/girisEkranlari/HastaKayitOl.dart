@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // Firebase Auth eklendi
-import '../service/auth_service.dart'; // Az önce yazdığımız servisi import et
+import 'package:firebase_auth/firebase_auth.dart';
+import '../service/auth_service.dart';
 import '../styleClasslar.dart';
 
 class Hastakayitol extends StatefulWidget {
@@ -22,18 +22,90 @@ class _HastakayitolState extends State<Hastakayitol> {
   // Değişkenler
   bool _cinsiyetKadin = true;
   DateTime? _secilenTarih;
-  bool _gizlilikKabul = false;
+  bool _gizlilikKabul = false; // Varsayılan olarak false
 
-  // YENİ: Yükleniyor durumu kontrolü için
+  // Yükleniyor durumu
   bool _isLoading = false;
 
-  // Servis çağırma
+  // Servisler
   final AuthService _authService = AuthService();
   final DateFormat _tarihFormatlayici = DateFormat('dd/MM/yyyy');
 
+  // --- SÖZLEŞME PENCERESİ (POP-UP) ---
+  void _sozlesmePenceresiniAc() {
+    showDialog(
+      context: context,
+      barrierDismissible: false, // Boşluğa tıklayınca kapanmasın, seçim yapsın
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Gizlilik Politikası", style: TextStyle(color: Renkler.kAntrasit, fontSize: 18, fontWeight: FontWeight.bold)),
+              IconButton(
+                icon: Icon(Icons.close, color: Colors.red),
+                onPressed: () {
+                  // Çarpıya basınca kapat ve onaylama
+                  Navigator.of(context).pop();
+                  setState(() {
+                    _gizlilikKabul = false;
+                  });
+                },
+              )
+            ],
+          ),
+          content: Container(
+            height: 300, // İçerik uzunsa kaydırılabilir olsun diye yükseklik verdik
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Nova Dental Diş Polikliniği KVKK ve Gizlilik Sözleşmesi\n\n"
+                        "1. Taraflar\n"
+                        "Bu sözleşme Nova Dental ile kullanıcı arasında yapılmıştır.\n\n"
+                        "2. Verilerin Korunması\n"
+                        "Kişisel verileriniz (Ad, Soyad, Doğum Tarihi, E-posta vb.) güvenli sunucularda saklanmakta olup üçüncü şahıslarla paylaşılmayacaktır.\n\n"
+                        "3. Kullanım Amacı\n"
+                        "Verileriniz sadece randevu oluşturma ve sağlık hizmeti takibi amacıyla kullanılacaktır.\n\n"
+                        "4. Yasal Haklar\n"
+                        "Kullanıcı dilediği zaman verilerinin silinmesini talep edebilir.\n\n",
+                    style: TextStyle(fontSize: 14, color: Colors.black87),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Renkler.kKoyuMavi,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: () {
+                  // Onaylıyorum'a basınca:
+                  Navigator.of(context).pop(); // Pencereyi kapat
+                  setState(() {
+                    _gizlilikKabul = true; // Tik işaretini koy
+                  });
+                },
+                child: Text("Okudum, Onaylıyorum", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   // --- KAYIT FONKSİYONU ---
   Future<void> _kayitOl() async {
-    // 1. Validasyonlar (Kontroller)
+    // 1. Validasyonlar
     if (!_gizlilikKabul) {
       _hataGoster("Lütfen gizlilik politikasını kabul edin.");
       return;
@@ -53,23 +125,20 @@ class _HastakayitolState extends State<Hastakayitol> {
       return;
     }
 
-    // 2. Yükleniyor animasyonunu başlat
     setState(() {
       _isLoading = true;
     });
 
     try {
-      // 3. Servise verileri gönder
       await _authService.registerPatient(
         ad: _adController.text.trim(),
         soyad: _soyadController.text.trim(),
         email: _emailController.text.trim(),
         password: _sifreController.text.trim(),
-        cinsiyet: _cinsiyetKadin ? "Kadın" : "Erkek", // Veritabanına String olarak kaydedelim
+        cinsiyet: _cinsiyetKadin ? "Kadın" : "Erkek",
         dogumTarihi: _tarihFormatlayici.format(_secilenTarih!),
       );
 
-      // 4. Başarılı ise kullanıcıya bildir ve sayfayı kapat
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -77,16 +146,14 @@ class _HastakayitolState extends State<Hastakayitol> {
             backgroundColor: Renkler.kYesilRenk,
           ),
         );
-        Navigator.of(context).pop(); // Giriş sayfasına geri dön
+        Navigator.of(context).pop();
       }
 
     } catch (e) {
-      // 5. Hata varsa göster
       if (mounted) {
         _hataGoster(e.toString());
       }
     } finally {
-      // 6. İşlem bitince yükleniyor animasyonunu durdur
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -104,7 +171,7 @@ class _HastakayitolState extends State<Hastakayitol> {
   Future<void> _dogumTarihiSec(BuildContext context) async {
     final DateTime? secilen = await showDatePicker(
       context: context,
-      initialDate: DateTime.now().subtract(const Duration(days: 365 * 18)), // Varsayılan 18 yaş öncesi
+      initialDate: DateTime.now().subtract(const Duration(days: 365 * 18)),
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
     );
@@ -123,25 +190,22 @@ class _HastakayitolState extends State<Hastakayitol> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        elevation: 0, // 1 yerine 0 daha temiz durur
+        elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: Renkler.kAntrasit),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           "Kayıt Ol",
-          style: TextStyle(
-              color: Renkler.kAntrasit, fontWeight: FontWeight.bold),
+          style: TextStyle(color: Renkler.kAntrasit, fontWeight: FontWeight.bold),
         ),
       ),
       body: SingleChildScrollView(
         child: Container(
           padding: const EdgeInsets.all(15.0),
-          // Arka plan resmi varsa decoration kalsın, yoksa hata verebilir.
-          // Eğer resim dosyan yoksa burayı Colors.white yapabilirsin.
           decoration: BoxDecoration(
             image: DecorationImage(
-              image: AssetImage("girisEkraniResimler/hastakayit.png"),
+              image: AssetImage("girisEkraniResimler/hastakayit.png"), // Resim yoksa hata verebilir, kontrol et
               fit: BoxFit.cover,
             ),
             borderRadius: BorderRadius.circular(12),
@@ -163,13 +227,11 @@ class _HastakayitolState extends State<Hastakayitol> {
               SizedBox(height: 12),
               _buildTextField(_soyadController, "Soyadınız"),
               SizedBox(height: 12),
-              _buildTextField(_emailController, "E-posta Adresiniz",
-                  keyboard: TextInputType.emailAddress),
+              _buildTextField(_emailController, "E-posta Adresiniz", keyboard: TextInputType.emailAddress),
               SizedBox(height: 12),
               _buildTextField(_sifreController, "Şifre Oluştur", obscure: true),
               SizedBox(height: 12),
-              _buildTextField(_sifreTekrarController, "Şifreyi Tekrar Girin",
-                  obscure: true),
+              _buildTextField(_sifreTekrarController, "Şifreyi Tekrar Girin", obscure: true),
               SizedBox(height: 12),
 
               _buildCinsiyetSwitch(),
@@ -181,11 +243,21 @@ class _HastakayitolState extends State<Hastakayitol> {
               _buildGizlilikCheckbox(),
               SizedBox(height: 20),
 
-              // --- KAYIT BUTONU (Yükleniyor kontrolü eklendi) ---
+              // --- KAYIT BUTONU ---
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _kayitOl, // Yüklenirken tıklamayı kapat
+                  // Eğer Gizlilik kabul edilmediyse VEYA Yükleniyorsa buton tıklanamaz (null)
+                  onPressed: (_gizlilikKabul && !_isLoading) ? _kayitOl : null,
+
+                  style: ElevatedButton.styleFrom(
+                    // Buton aktifse Mavi, Pasifse Gri
+                    backgroundColor: _gizlilikKabul ? Renkler.kKoyuMavi : Colors.grey,
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30.0),
+                    ),
+                  ),
                   child: _isLoading
                       ? const SizedBox(
                       height: 20,
@@ -199,16 +271,8 @@ class _HastakayitolState extends State<Hastakayitol> {
                         color: Colors.white,
                         fontWeight: FontWeight.bold),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Renkler.kKoyuMavi,
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30.0),
-                    ),
-                  ),
                 ),
               ),
-              // --------------------------------------------------
 
               SizedBox(height: 10),
 
@@ -231,7 +295,8 @@ class _HastakayitolState extends State<Hastakayitol> {
     );
   }
 
-  // Helper Widgetlar aynen kaldı
+  // --- WIDGETLAR ---
+
   Widget _buildTextField(TextEditingController controller, String hintText,
       {bool obscure = false, TextInputType keyboard = TextInputType.text}) {
     return TextField(
@@ -241,7 +306,7 @@ class _HastakayitolState extends State<Hastakayitol> {
       decoration: InputDecoration(
         hintText: hintText,
         filled: true,
-        fillColor: Renkler.kAcikGri.withOpacity(0.9), // Okunurluk için opaklığı artırdım
+        fillColor: Renkler.kAcikGri.withOpacity(0.9),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(12.0)),
           borderSide: BorderSide.none,
@@ -261,18 +326,12 @@ class _HastakayitolState extends State<Hastakayitol> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            "Cinsiyetiniz:",
-            style: TextStyle(color: Colors.black54, fontSize: 16),
-          ),
+          Text("Cinsiyetiniz:", style: TextStyle(color: Colors.black54, fontSize: 16)),
           Row(
             children: [
               Text(
                 _cinsiyetKadin ? "Kadın" : "Erkek",
-                style: TextStyle(
-                    color: Renkler.kAntrasit,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16),
+                style: TextStyle(color: Renkler.kAntrasit, fontWeight: FontWeight.bold, fontSize: 16),
               ),
               Switch(
                 value: _cinsiyetKadin,
@@ -303,9 +362,7 @@ class _HastakayitolState extends State<Hastakayitol> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              _secilenTarih == null
-                  ? "Doğum Tarihiniz"
-                  : _tarihFormatlayici.format(_secilenTarih!),
+              _secilenTarih == null ? "Doğum Tarihiniz" : _tarihFormatlayici.format(_secilenTarih!),
               style: TextStyle(
                 color: _secilenTarih == null ? Colors.black54 : Renkler.kAntrasit,
                 fontSize: 16,
@@ -320,27 +377,43 @@ class _HastakayitolState extends State<Hastakayitol> {
   }
 
   Widget _buildGizlilikCheckbox() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Checkbox(
-          value: _gizlilikKabul,
-          onChanged: (value) {
-            setState(() {
-              _gizlilikKabul = value ?? false;
-            });
-          },
-          activeColor: Renkler.kKoyuMavi,
-        ),
-        Flexible(
-          child: Text(
-            "Gizlilik politikasını okudum ve kabul ediyorum.",
-            style: TextStyle(
-              color: Renkler.kPasifMetin,
+    return GestureDetector(
+      // Yazıya tıklayınca da popup açılsın
+      onTap: () {
+        if (!_gizlilikKabul) {
+          _sozlesmePenceresiniAc();
+        } else {
+          setState(() {
+            _gizlilikKabul = false;
+          });
+        }
+      },
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Checkbox(
+            value: _gizlilikKabul,
+            onChanged: (value) {
+              if (value == true) {
+                // Eğer kullanıcı kutuyu işaretlemek isterse -> POPUP AÇ
+                _sozlesmePenceresiniAc();
+              } else {
+                // Eğer kullanıcı işareti kaldırmak isterse -> DİREKT KALDIR
+                setState(() {
+                  _gizlilikKabul = false;
+                });
+              }
+            },
+            activeColor: Renkler.kKoyuMavi,
+          ),
+          Flexible(
+            child: Text(
+              "Gizlilik politikasını okudum ve kabul ediyorum.",
+              style: TextStyle(color: Renkler.kPasifMetin, decoration: TextDecoration.underline),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

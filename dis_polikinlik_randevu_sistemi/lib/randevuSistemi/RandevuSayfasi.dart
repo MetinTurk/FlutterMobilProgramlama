@@ -64,6 +64,84 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
     );
   }
 
+  void _receteGoruntule(String randevuId) async {
+    // Firestore'dan bu randevuya ait reçeteyi sorguluyoruz
+    var snap = await FirebaseFirestore.instance
+        .collection('receteler')
+        .where('randevu_id', isEqualTo: randevuId)
+        .get();
+
+    if (snap.docs.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Bu randevuya ait reçete henüz sisteme işlenmemiş."))
+        );
+      }
+      return;
+    }
+
+    // Gelen veriyi Recete modeline çeviriyoruz
+    Recete recete = Recete.fromMap(snap.docs.first.data() as Map<String, dynamic>, snap.docs.first.id);
+
+    if (mounted) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          title: Row(
+            children: [
+              Icon(Icons.description_outlined, color: Renkler.kKoyuMavi),
+              const SizedBox(width: 10),
+              const Text("Reçete Detayı"),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _receteBilgiSatiri("Reçete No:", recete.receteNo),
+              _receteBilgiSatiri("Tarih:", _tarihFormatlayici.format(recete.tarih)),
+              _receteBilgiSatiri("Doktor:", recete.doktorAdi),
+              const Divider(height: 25),
+              const Text("İlaçlar ve Notlar:", style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Renkler.kAcikGri,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(recete.ilaclarVeNotlar, style: const TextStyle(fontStyle: FontStyle.italic)),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("Kapat"),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+// Yardımcı widget
+  Widget _receteBilgiSatiri(String baslik, String deger) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2.0),
+      child: RichText(
+        text: TextSpan(
+          style: const TextStyle(color: Colors.black, fontSize: 14),
+          children: [
+            TextSpan(text: "$baslik ", style: const TextStyle(fontWeight: FontWeight.bold)),
+            TextSpan(text: deger),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Randevu İptal Etme (Firestore Güncelleme)
   void _randevuIptalEt(String docId) async {
     await FirebaseFirestore.instance
@@ -71,6 +149,41 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
         .doc(docId)
         .update({'durum': 'IptalEdildi'});
   }
+/*
+  void _receteGoruntule(String randevuId) async {
+    var snap = await FirebaseFirestore.instance
+        .collection('receteler')
+        .where('randevu_id', isEqualTo: randevuId)
+        .get();
+
+    if (snap.docs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Bu randevuya ait reçete bulunamadı.")));
+      return;
+    }
+
+    Recete recete = Recete.fromMap(snap.docs.first.data(), snap.docs.first.id);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Reçete Bilgileri", style: TextStyle(color: Renkler.kKoyuMavi, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("No: ${recete.receteNo}", style: TextStyle(fontWeight: FontWeight.bold)),
+            Text("Tarih: ${_tarihFormatlayici.format(recete.tarih)}"),
+            Text("Doktor: ${recete.doktorAdi}"),
+            Divider(),
+            Text("İlaçlar ve Notlar:", style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(recete.ilaclarVeNotlar),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text("Kapat"))],
+      ),
+    );
+  }
+  */
 
   @override
   Widget build(BuildContext context) {
@@ -87,8 +200,7 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('randevular')
-                  .where('hasta_id', isEqualTo: currentUid) // Sadece bu hastanınkiler
-              // .orderBy('tarih', descending: true) <-- BU SATIRI KALDIRDIK (Index Hatası Çözümü)
+                  .where('hasta_id', isEqualTo: currentUid)
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -103,29 +215,57 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
                   return _buildBosListeKarti();
                 }
 
-                // Verileri çekip Randevu objesine çeviriyoruz
+                // 1. ADIM: Verileri çekip Randevu objesine çeviriyoruz
                 final tumRandevular = snapshot.data!.docs.map((doc) {
                   return Randevu.fromMap(doc.data() as Map<String, dynamic>, doc.id);
                 }).toList();
 
-                // --- SIRALAMAYI BURADA YAPIYORUZ ---
-                // Yeniden eskiye doğru sırala (Descending)
-                tumRandevular.sort((a, b) => b.tarih.compareTo(a.tarih));
+                // 2. ADIM: Tarih + Saat birleştirip tam zamanı hesaplayan yardımcı fonksiyon
+                // Bu sayede "Bugün 10:30" ile "Şu an"ı doğru kıyaslarız.
+                DateTime randevuTamZamani(Randevu r) {
+                  try {
+                    // Saat stringini (örn: "10:30") parçalıyoruz
+                    var saatParcalari = r.saat.split(':');
+                    int saat = int.parse(saatParcalari[0]);
+                    int dakika = int.parse(saatParcalari[1]);
 
-                // Segment Filtreleme (Gelecek / Geçmiş)
+                    // Tarihin üzerine saati ekliyoruz
+                    return DateTime(r.tarih.year, r.tarih.month, r.tarih.day, saat, dakika);
+                  } catch (e) {
+                    // Eğer saat formatında hata varsa sadece tarihi al
+                    return r.tarih;
+                  }
+                }
+
+                // 3. ADIM: Sıralama (Yeniden eskiye doğru, saati de dikkate alarak)
+                tumRandevular.sort((a, b) {
+                  return randevuTamZamani(b).compareTo(randevuTamZamani(a));
+                });
+
+                // 4. ADIM: Filtreleme Mantığı (Gelecek vs Geçmiş)
                 List<Randevu> gosterilecekler;
                 final now = DateTime.now();
 
                 if (_seciliSegment == 0) {
-                  // Gelecek
-                  gosterilecekler = tumRandevular.where((r) =>
-                  r.tarih.isAfter(now) && r.durum != 'IptalEdildi'
-                  ).toList();
+                  // --- GELECEK RANDEVULAR ---
+                  // Randevunun tam zamanı şu andan SONRA ise
+                  // VEYA Durumu özellikle iptal/geçmiş yapılmadıysa
+                  gosterilecekler = tumRandevular.where((r) {
+                    DateTime tamZaman = randevuTamZamani(r);
+                    return tamZaman.isAfter(now) &&
+                        r.durum != 'IptalEdildi' &&
+                        r.durum != 'Gecmis';
+                  }).toList();
                 } else {
-                  // Geçmiş
-                  gosterilecekler = tumRandevular.where((r) =>
-                  r.tarih.isBefore(now) || r.durum == 'IptalEdildi'
-                  ).toList();
+                  // --- GEÇMİŞ RANDEVULAR ---
+                  // Randevunun tam zamanı şu andan ÖNCE ise
+                  // VEYA Durumu İptal/Geçmiş ise
+                  gosterilecekler = tumRandevular.where((r) {
+                    DateTime tamZaman = randevuTamZamani(r);
+                    return tamZaman.isBefore(now) ||
+                        r.durum == 'IptalEdildi' ||
+                        r.durum == 'Gecmis';
+                  }).toList();
                 }
 
                 if (gosterilecekler.isEmpty) return _buildBosListeKarti();
@@ -151,12 +291,10 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
       title: Text("Randevularım", style: TextStyle(color: Renkler.kAntrasit)),
+      automaticallyImplyLeading: false,
       backgroundColor: Renkler.kAcikGri,
       elevation: 0,
-      leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios, color: Renkler.kAntrasit),
-        onPressed: () => Navigator.pop(context),
-      ),
+
     );
   }
 
@@ -234,7 +372,7 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
   }
 
   Widget _buildRandevuKarti(Randevu randevu) {
-    RandevuDurum durumEnum = stringToEnum(randevu.durum); // String -> Enum
+    RandevuDurum durumEnum = stringToEnum(randevu.durum);
 
     return Card(
       color: Colors.white,
@@ -245,6 +383,7 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // --- ÜST KISIM (Tarih ve Not Butonu) ---
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -264,17 +403,40 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
             Text("Hizmet: ${randevu.hizmetAdi}", style: TextStyle(color: Renkler.kPasifMetin)),
 
             SizedBox(height: 12),
+
+            // --- ALT KISIM (Durum Çipi ve İptal Butonu) ---
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildDurumChip(durumEnum),
+
+                // İptal butonu sadece Gelecek Randevulardaysa ve Beklemede/Onaylandı ise görünsün
                 if ((durumEnum == RandevuDurum.Beklemede || durumEnum == RandevuDurum.Onaylandi) && _seciliSegment == 0)
                   TextButton(
-                    onPressed: () => _randevuIptalEt(randevu.id!), // Firestore ID gönderiyoruz
+                    onPressed: randevu.id != null ? () => _randevuIptalEt(randevu.id!) : null,
                     child: Text("İptal Et", style: TextStyle(color: Colors.red)),
                   ),
               ],
-            )
+            ), // <--- ROW BURADA BİTİYOR
+
+            // --- REÇETE BUTONU (Row'un DIŞINDA, Column'un İÇİNDE olmalı) ---
+            if (durumEnum == RandevuDurum.Gecmis)
+              Padding(
+                padding: const EdgeInsets.only(top: 12.0), // Biraz üst boşluk
+                child: SizedBox(
+                  width: double.infinity, // Artık hata vermez, çünkü Column içinde
+                  child: OutlinedButton.icon(
+                    onPressed: randevu.id != null ? () => _receteGoruntule(randevu.id!) : null,
+                    icon: const Icon(Icons.receipt_long),
+                    label: const Text("Reçeteyi Görüntüle"),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Renkler.kKoyuMavi,
+                      side: BorderSide(color: Renkler.kKoyuMavi),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -319,3 +481,4 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
     );
   }
 }
+

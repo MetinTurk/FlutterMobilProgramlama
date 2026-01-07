@@ -102,4 +102,56 @@ class Kullanici{
 
 }
 
+class Recete {
+  String? id;
+  final String randevuId;
+  final String hastaId;
+  final String hastaAdSoyad;
+  final String doktorId;
+  final String doktorAdi;
+  final String receteNo;
+  final DateTime tarih;
+  final String ilaclarVeNotlar;
+
+  Recete({
+    this.id,
+    required this.randevuId,
+    required this.hastaId,
+    required this.hastaAdSoyad,
+    required this.doktorId,
+    required this.doktorAdi,
+    required this.receteNo,
+    required this.tarih,
+    required this.ilaclarVeNotlar,
+  });
+
+  // Firestore'dan veri okumak için
+  factory Recete.fromMap(Map<String, dynamic> map, String docId) {
+    return Recete(
+      id: docId,
+      randevuId: map['randevu_id'] ?? '',
+      hastaId: map['hasta_id'] ?? '',
+      hastaAdSoyad: map['hasta_ad_soyad'] ?? '',
+      doktorId: map['doktor_id'] ?? '',
+      doktorAdi: map['doktor_adi'] ?? '',
+      receteNo: map['recete_no'] ?? '',
+      tarih: (map['tarih'] as Timestamp).toDate(),
+      ilaclarVeNotlar: map['ilaclar_ve_notlar'] ?? '',
+    );
+  }
+
+  // Firestore'a veri yazmak için
+  Map<String, dynamic> toMap() {
+    return {
+      'randevu_id': randevuId,
+      'hasta_id': hastaId,
+      'hasta_ad_soyad': hastaAdSoyad,
+      'doktor_id': doktorId,
+      'doktor_adi': doktorAdi,
+      'recete_no': receteNo,
+      'tarih': Timestamp.fromDate(tarih),
+      'ilaclar_ve_notlar': ilaclarVeNotlar,
+    };
+  }
+}
 

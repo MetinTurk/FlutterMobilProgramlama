@@ -24,6 +24,58 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
         .update({'durum': yeniDurum});
   }
 
+  void _receteYazPopupAc(Randevu randevu) {
+    TextEditingController receteController = TextEditingController();
+    // Benzersiz reçete numarası üretimi
+    String yeniReceteNo = "R-${DateTime.now().millisecondsSinceEpoch}";
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Reçete Yaz (No: $yeniReceteNo)"),
+        content: TextField(
+          controller: receteController,
+          maxLines: 4,
+          decoration: InputDecoration(
+              hintText: "İlaçlar ve kullanım talimatları...",
+              border: OutlineInputBorder()
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text("İptal")
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Renkler.kYesilRenk),
+            onPressed: () async {
+              // 1. Reçeteyi Firestore'a kaydet
+              await FirebaseFirestore.instance.collection('receteler').add({
+                'randevu_id': randevu.id,
+                'hasta_id': randevu.hastaId,
+                'hasta_ad_soyad': randevu.hastaAdSoyad,
+                'doktor_id': randevu.doktorId,
+                'doktor_adi': randevu.doktorAdi,
+                'recete_no': yeniReceteNo,
+                'tarih': Timestamp.now(),
+                'ilaclar_ve_notlar': receteController.text,
+              });
+
+              // 2. Randevu durumunu 'Gecmis' yap (Tamamlandı demek)
+              await _randevuDurumGuncelle(randevu.id!, 'Gecmis');
+
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("Randevu tamamlandı ve reçete oluşturuldu."))
+              );
+            },
+            child: Text("Tamamla ve Kaydet", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -33,7 +85,7 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
         backgroundColor: Renkler.kAcikGri,
         elevation: 0,
         centerTitle: true,
-        automaticallyImplyLeading: false,
+        automaticallyImplyLeading: false, // Geri okunu kaldırdık (Siyah ekran önlemi)
       ),
       body: Column(
         children: [
@@ -42,7 +94,7 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('randevular')
-                  .orderBy('tarih', descending: false)
+              // .orderBy('tarih') <-- Bunu kaldırdık, sıralamayı Dart tarafında yapacağız
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -53,19 +105,60 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
                   return _buildBosListeKarti();
                 }
 
+                // 1. Verileri Çek
                 final tumRandevular = snapshot.data!.docs.map((doc) {
                   return Randevu.fromMap(doc.data() as Map<String, dynamic>, doc.id);
                 }).toList();
 
+                // 2. Tarih + Saat Birleştirme Fonksiyonu
+                DateTime randevuTamZamani(Randevu r) {
+                  try {
+                    var saatParcalari = r.saat.split(':');
+                    return DateTime(
+                        r.tarih.year,
+                        r.tarih.month,
+                        r.tarih.day,
+                        int.parse(saatParcalari[0]),
+                        int.parse(saatParcalari[1])
+                    );
+                  } catch (e) {
+                    return r.tarih;
+                  }
+                }
+
+                // 3. Sıralama (Yakın tarih en üstte olsun istiyorsan)
+                // Doktor için: Yaklaşanlar en üstte dursun (Artan sıralama)
+                tumRandevular.sort((a, b) {
+                  return randevuTamZamani(a).compareTo(randevuTamZamani(b));
+                });
+
                 List<Randevu> gosterilecekler;
                 final now = DateTime.now();
 
+                // 4. Filtreleme Mantığı
                 if (_seciliSegment == 0) {
-                  // Gelecek Randevular
-                  gosterilecekler = tumRandevular.where((r) => r.tarih.isAfter(now)).toList();
+                  // --- GELECEK RANDEVULAR ---
+                  // Zamanı gelmemiş OLANLAR
+                  // VE İptal edilmemiş/Tamamlanmamış OLANLAR
+                  gosterilecekler = tumRandevular.where((r) {
+                    DateTime tamZaman = randevuTamZamani(r);
+                    return tamZaman.isAfter(now) &&
+                        r.durum != 'IptalEdildi' &&
+                        r.durum != 'Gecmis';
+                  }).toList();
                 } else {
-                  // Geçmiş Randevular
-                  gosterilecekler = tumRandevular.where((r) => r.tarih.isBefore(now)).toList();
+                  // --- GEÇMİŞ RANDEVULAR ---
+                  // Zamanı geçmiş OLANLAR
+                  // VEYA Durumu İptal/Geçmiş OLANLAR (Tarihi ileri olsa bile arşivde dursun)
+                  gosterilecekler = tumRandevular.where((r) {
+                    DateTime tamZaman = randevuTamZamani(r);
+                    return tamZaman.isBefore(now) ||
+                        r.durum == 'IptalEdildi' ||
+                        r.durum == 'Gecmis';
+                  }).toList();
+
+                  // Geçmiş listesini ters çevirelim ki en son biten en üstte olsun
+                  gosterilecekler = gosterilecekler.reversed.toList();
                 }
 
                 if (gosterilecekler.isEmpty) return _buildBosListeKarti();
@@ -114,7 +207,6 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
     );
   }
 
-  // --- DOKTOR İÇİN BOŞ LİSTE GÖRÜNÜMÜ ---
   Widget _buildBosListeKarti() {
     return Center(
       child: Column(
@@ -169,6 +261,22 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
             SizedBox(height: 4),
             Text("Hizmet: ${randevu.hizmetAdi}", style: TextStyle(color: Renkler.kPasifMetin)),
 
+            // Eğer Onaylıysa "Tamamla" butonu görünsün
+            if (durumEnum == RandevuDurum.Onaylandi)
+              Padding(
+                padding: const EdgeInsets.only(top: 12.0),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _receteYazPopupAc(randevu),
+                    icon: Icon(Icons.assignment_turned_in_outlined),
+                    label: Text("Randevuyu Tamamla & Reçete Yaz"),
+                    style: ElevatedButton.styleFrom(backgroundColor: Renkler.kKoyuMavi, foregroundColor: Colors.white),
+                  ),
+                ),
+              ),
+
+            // Eğer Beklemedeyse "Onayla/Reddet" butonları görünsün
             if (durumEnum == RandevuDurum.Beklemede)
               Padding(
                 padding: const EdgeInsets.only(top: 12.0),
