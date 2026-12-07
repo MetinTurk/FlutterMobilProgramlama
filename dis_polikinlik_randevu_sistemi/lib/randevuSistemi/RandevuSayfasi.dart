@@ -220,8 +220,7 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
                   return Randevu.fromMap(doc.data() as Map<String, dynamic>, doc.id);
                 }).toList();
 
-                // 2. ADIM: Tarih + Saat birleştirip tam zamanı hesaplayan yardımcı fonksiyon
-                // Bu sayede "Bugün 10:30" ile "Şu an"ı doğru kıyaslarız.
+
                 DateTime randevuTamZamani(Randevu r) {
                   try {
                     // Saat stringini (örn: "10:30") parçalıyoruz
@@ -247,9 +246,6 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
                 final now = DateTime.now();
 
                 if (_seciliSegment == 0) {
-                  // --- GELECEK RANDEVULAR ---
-                  // Randevunun tam zamanı şu andan SONRA ise
-                  // VEYA Durumu özellikle iptal/geçmiş yapılmadıysa
                   gosterilecekler = tumRandevular.where((r) {
                     DateTime tamZaman = randevuTamZamani(r);
                     return tamZaman.isAfter(now) &&
@@ -257,9 +253,6 @@ class _RandevuSayfasiState extends State<RandevuSayfasi> {
                         r.durum != 'Gecmis';
                   }).toList();
                 } else {
-                  // --- GEÇMİŞ RANDEVULAR ---
-                  // Randevunun tam zamanı şu andan ÖNCE ise
-                  // VEYA Durumu İptal/Geçmiş ise
                   gosterilecekler = tumRandevular.where((r) {
                     DateTime tamZaman = randevuTamZamani(r);
                     return tamZaman.isBefore(now) ||

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart'; // Firebase eklendi
+import 'package:dis_polikinlik_randevu_sistemi/hastaAnasayfa/HastaAnasayfaBottomNavigation.dart';
 import 'package:firebase_auth/firebase_auth.dart';     // Auth eklendi
 import 'package:flutter/material.dart';
 import '../Hastalar.dart';
@@ -8,6 +9,7 @@ import 'RandevuVeriModelleri.dart'; // Yeni model dosyası
 import '../Doktor.dart';
 
 class RandevuOnay extends StatelessWidget {
+  // ... (Değişkenlerin ve Constructor aynen kalıyor) ...
   final Hizmet secilenHizmet;
   final Doktor secilenDoktor;
   final DateTime secilenGun;
@@ -63,9 +65,9 @@ class RandevuOnay extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                  onPressed: () async {
-                    try {
-                      // 1. SON KONTROL: Bu doktorun bu saatte randevusu var mı?
+                onPressed: () async {
+                  try {
+                    // ... (Çakışma kontrolü ve Firebase kayıt kodların aynen kalıyor) ...
                     var cakismaKontrol = await FirebaseFirestore.instance
                         .collection('randevular')
                         .where('doktor_id', isEqualTo: secilenDoktor.id)
@@ -75,36 +77,42 @@ class RandevuOnay extends StatelessWidget {
                         .get();
 
                     if (cakismaKontrol.docs.isNotEmpty) {
-                    // Eğer randevu varsa hata ver ve dur
-                    ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Üzgünüz, bu randevu az önce başkası tarafından alındı!"), backgroundColor: Colors.orange),
-                    );
-                    return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Üzgünüz, bu randevu az önce başkası tarafından alındı!"), backgroundColor: Colors.orange),
+                      );
+                      return;
                     }
 
-                    // 2. KAYIT İŞLEMİ (Eğer çakışma yoksa devam et)
                     String uid = FirebaseAuth.instance.currentUser?.uid ?? "misafir_id";
                     await FirebaseFirestore.instance.collection('randevular').add({
-                    'hizmet_adi': secilenHizmet.ad,
-                    'doktor_adi': secilenDoktor.ad,
-                    'doktor_id': secilenDoktor.id,
-                    'hasta_id': uid,
-                    'hasta_ad_soyad': hasta.ad,
-                    'tarih': Timestamp.fromDate(secilenGun),
-                    'saat': secilenSaat,
-                    'durum': 'Beklemede',
-                    'not': null,
-                    'olusturulma_tarihi': FieldValue.serverTimestamp(),
+                      'hizmet_adi': secilenHizmet.ad,
+                      'doktor_adi': secilenDoktor.ad,
+                      'doktor_id': secilenDoktor.id,
+                      'hasta_id': uid,
+                      'hasta_ad_soyad': hasta.ad,
+                      'tarih': Timestamp.fromDate(secilenGun),
+                      'saat': secilenSaat,
+                      'durum': 'Beklemede',
+                      'not': null,
+                      'olusturulma_tarihi': FieldValue.serverTimestamp(),
                     });
 
+                    // --- ÖNEMLİ DEĞİŞİKLİK BURADA ---
+                    // Artık BottomNavigation sayfasına yönlendiriyoruz ve 1. indeksi açıyoruz.
                     Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (context) => RandevuSayfasi(hasta: hasta)),
-                    (route) => route.isFirst,
+                      MaterialPageRoute(
+                        builder: (context) => Hastaanasayfabottomnavigation(
+                          hasta: hasta,
+                          baslangicIndeksi: 1, // 1 = Randevularım Sekmesi
+                        ),
+                      ),
+                          (route) => false, // Geçmişteki tüm sayfaları siler (Back stack temizlenir)
                     );
-                    } catch (e) {
+
+                  } catch (e) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: $e")));
-                    }
-                  },
+                  }
+                },
                 child: Text(
                   "Randevularımı Görüntüle",
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),

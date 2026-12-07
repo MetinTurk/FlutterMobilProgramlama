@@ -2,15 +2,22 @@ import 'package:dis_polikinlik_randevu_sistemi/Ayarlar.dart';
 import 'package:dis_polikinlik_randevu_sistemi/hastaAnasayfa/HastaAnasayfa.dart';
 import 'package:dis_polikinlik_randevu_sistemi/randevuSistemi/RandevuSayfasi.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Uygulamadan çıkış komutu için gerekli
+import 'package:flutter/services.dart';
 
 import '../Hastalar.dart';
 import '../randevuSistemi/RandevuVeriModelleri.dart';
 import '../styleClasslar.dart';
 
 class Hastaanasayfabottomnavigation extends StatefulWidget {
-  Hastaanasayfabottomnavigation({required this.hasta});
+  // GÜNCELLEME 1: baslangicIndeksi parametresi eklendi, varsayılanı 0 (Anasayfa)
+  const Hastaanasayfabottomnavigation({
+    Key? key,
+    required this.hasta,
+    this.baslangicIndeksi = 0
+  }) : super(key: key);
+
   final Hasta hasta;
+  final int baslangicIndeksi;
 
   @override
   State<Hastaanasayfabottomnavigation> createState() => _HastaanasayfabottomnavigationState();
@@ -24,6 +31,9 @@ class _HastaanasayfabottomnavigationState extends State<Hastaanasayfabottomnavig
   @override
   void initState() {
     super.initState();
+    // GÜNCELLEME 2: Dışarıdan gelen indeksi başlangıç değeri olarak atıyoruz
+    secilenIndeks = widget.baslangicIndeksi;
+
     sayfaListesi = [
       Hastaanasayfa(hasta: widget.hasta),
       RandevuSayfasi(hasta: widget.hasta,),
@@ -31,7 +41,9 @@ class _HastaanasayfabottomnavigationState extends State<Hastaanasayfabottomnavig
     ];
   }
 
-  // Çıkış uyarısı fonksiyonu (Dilersen tasarımını özelleştirebilirsin)
+  // ... (Geri kalan _cikisSorusu ve build metodun AYNEN kalacak) ...
+  // Sadece yukarıdaki constructor ve initState kısımlarını değiştirmen yeterli.
+
   Future<bool> _cikisSorusu() async {
     return await showDialog(
       context: context,
@@ -40,11 +52,11 @@ class _HastaanasayfabottomnavigationState extends State<Hastaanasayfabottomnavig
         content: Text("Uygulamadan çıkmak istiyor musunuz?"),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false), // Hayır
+            onPressed: () => Navigator.of(context).pop(false),
             child: Text("İptal"),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(true), // Evet
+            onPressed: () => Navigator.of(context).pop(true),
             child: Text("Çık"),
           ),
         ],
@@ -54,19 +66,15 @@ class _HastaanasayfabottomnavigationState extends State<Hastaanasayfabottomnavig
 
   @override
   Widget build(BuildContext context) {
-    // WillPopScope: Fiziksel geri tuşunu dinler
     return WillPopScope(
       onWillPop: () async {
-        // EĞER Anasayfada değilsek (Randevular veya Ayarlar'daysak)
         if (secilenIndeks != 0) {
           setState(() {
-            secilenIndeks = 0; // Bizi Anasayfaya gönder
+            secilenIndeks = 0;
           });
-          return false; // Uygulamadan çıkmayı engelle
+          return false;
         }
-        // EĞER Zaten Anasayfadaysak
         else {
-          // Çıkış sorusunu sor
           return await _cikisSorusu();
         }
       },

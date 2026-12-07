@@ -211,12 +211,12 @@ class _HastagirisState extends State<Hastagiris> {
     return Scaffold(
       backgroundColor: Colors.white,
 
-      // 1. KRİTİK AYAR: Bunu false yapınca klavye ekranı sıkıştırmaz, böylece odak kaybı ve titreme olmaz.
+
       resizeToAvoidBottomInset: false,
 
       body: Stack(
         children: [
-          // 2. KATMAN: ARKAPLAN RESMİ (Sabit durur, klavyeden etkilenmez)
+
           Container(
             height: ekranYuksekligi,
             width: ekranGenisligi,
@@ -228,7 +228,6 @@ class _HastagirisState extends State<Hastagiris> {
             ),
           ),
 
-          // 3. KATMAN: İÇERİK (Klavye açılınca scroll edilebilir olur)
           Positioned.fill(
             child: SingleChildScrollView(
               // Klavye açıldığında altta kalan alan kadar boşluk (padding) ekle

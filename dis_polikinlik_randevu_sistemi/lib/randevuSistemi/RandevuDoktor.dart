@@ -65,9 +65,7 @@ class _RandevuDoktorState extends State<RandevuDoktor> {
                 final doktorlarListesi = snapshot.data!.docs.map((doc) {
                   final data = doc.data() as Map<String, dynamic>;
 
-                  // Firestore verisini Doktor nesnesine çeviriyoruz
-                  // Eğer Doktor class'ında fromMap varsa onu kullanabilirsin: Doktor.fromMap(data, doc.id)
-                  // Yoksa manuel olarak böyle oluşturuyoruz:
+
                   return Doktor(
                     id: doc.id, // Firestore belge ID'si
                     ad: data['ad'] ?? 'İsimsiz Doktor',

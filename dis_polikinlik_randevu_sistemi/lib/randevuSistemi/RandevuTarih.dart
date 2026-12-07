@@ -30,6 +30,44 @@ class _RandevuTarihState extends State<RandevuTarih> {
     "15:30", "16:00", "16:30",
   ];
 
+  // --- YARDIMCI FONKSİYON: SAAT GEÇTİ Mİ? ---
+  bool _saatGecmisMi(String saatStr) {
+    // Eğer seçilen gün bugün değilse (gelecekse), saat geçmemiştir.
+    if (_secilenGun == null || !isSameDay(_secilenGun, DateTime.now())) {
+      return false;
+    }
+
+    // Şimdiki zamanı al
+    final simdi = DateTime.now();
+
+    // String saati (Örn: "14:30") parçala
+    final parcalar = saatStr.split(':');
+    final saat = int.parse(parcalar[0]);
+    final dakika = int.parse(parcalar[1]);
+
+    // Randevu saatini bugünün tarihiyle birleştirip DateTime yap
+    final randevuZamani = DateTime(simdi.year, simdi.month, simdi.day, saat, dakika);
+
+    // Eğer şimdiki zaman, randevu zamanından sonraysa "Geçmiş" demektir.
+    return simdi.isAfter(randevuZamani);
+  }
+
+  // --- YARDIMCI FONKSİYON: MESAİ BİTTİ Mİ? ---
+  // Eğer saat 16:30'u geçtiyse bugünü takvimden kapatacağız
+  DateTime _takvimBaslangicGunuGetir() {
+    final simdi = DateTime.now();
+    // Bugünkü son randevu saati (16:30)
+    final sonRandevu = DateTime(simdi.year, simdi.month, simdi.day, 16, 30);
+
+    if (simdi.isAfter(sonRandevu)) {
+      // Mesai bittiyse takvim yarından başlasın
+      return simdi.add(const Duration(days: 1));
+    } else {
+      // Mesai bitmediyse bugünden başlasın
+      return simdi;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -63,6 +101,9 @@ class _RandevuTarihState extends State<RandevuTarih> {
   }
 
   Widget _buildTableCalendar() {
+    // Mesai kontrolü burada yapılıyor
+    DateTime baslangicGunu = _takvimBaslangicGunuGetir();
+
     return Card(
       margin: EdgeInsets.symmetric(horizontal: 20),
       elevation: 2,
@@ -72,8 +113,8 @@ class _RandevuTarihState extends State<RandevuTarih> {
         padding: const EdgeInsets.all(8.0),
         child: TableCalendar(
           locale: 'tr_TR',
-          focusedDay: _odaklanilanGun,
-          firstDay: DateTime.now(),
+          focusedDay: _odaklanilanGun.isBefore(baslangicGunu) ? baslangicGunu : _odaklanilanGun,
+          firstDay: baslangicGunu, // Dinamik başlangıç günü
           lastDay: DateTime.now().add(Duration(days: 60)),
           calendarFormat: CalendarFormat.month,
           selectedDayPredicate: (day) => isSameDay(_secilenGun, day),
@@ -122,9 +163,8 @@ class _RandevuTarihState extends State<RandevuTarih> {
           .where('durum', isNotEqualTo: 'IptalEdildi')
           .snapshots(),
       builder: (context, snapshot) {
-        // 1. HATA DURUMU: İndeks hatası varsa burada kırmızı yazıyla link uyarısı çıkar
+        // Hata kontrolü (Index hatası vs.)
         if (snapshot.hasError) {
-          print("Firestore Hatası: ${snapshot.error}"); // Terminale detayı basar
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -137,13 +177,11 @@ class _RandevuTarihState extends State<RandevuTarih> {
           );
         }
 
-        // 2. YÜKLENİYOR DURUMU
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        // 3. DOLU SAATLERİ AYIKLAMA
-        // Seçilen doktor ve tarihteki mevcut randevuların saatlerini alıyoruz
+        // Dolu saatleri listele
         List<String> doluSaatler = [];
         if (snapshot.hasData) {
           doluSaatler = snapshot.data!.docs.map((doc) => doc['saat'] as String).toList();
@@ -155,27 +193,40 @@ class _RandevuTarihState extends State<RandevuTarih> {
             spacing: 12.0,
             runSpacing: 12.0,
             children: _musaitSaatler.map((saat) {
-              final bool isDolu = doluSaatler.contains(saat);
+              // --- KONTROLLER ---
+              final bool isDolu = doluSaatler.contains(saat); // Başkası almış mı?
+              final bool isGecmis = _saatGecmisMi(saat);      // Saat geçti mi?
               final bool isSelected = _secilenSaat == saat;
 
+              // Buton metni ve durumu
+              String butonMetni = saat;
+              if (isDolu) butonMetni = "DOLU";
+              else if (isGecmis) butonMetni = "GEÇTİ";
+
+              // Tıklanabilir mi?
+              bool tiklanabilir = !isDolu && !isGecmis;
+
               return SizedBox(
-                width: (MediaQuery.of(context).size.width - 64) / 3, // 3 sütunlu düzen
+                width: (MediaQuery.of(context).size.width - 64) / 3,
                 child: ElevatedButton(
-                  // Saat doluysa buton pasif (null) olur
-                  onPressed: isDolu ? null : () {
+                  onPressed: tiklanabilir ? () {
                     setState(() {
                       _secilenSaat = saat;
                     });
-                  },
+                  } : null, // Pasif ise null
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: isDolu ? Colors.grey[300] : (isSelected ? Renkler.kYesilRenk : Colors.white),
-                      foregroundColor: isDolu ? Colors.grey[600] : (isSelected ? Colors.white : Renkler.kKoyuMavi),
+                      backgroundColor: tiklanabilir
+                          ? (isSelected ? Renkler.kYesilRenk : Colors.white)
+                          : Colors.grey[300], // Dolu veya geçmişse gri
+                      foregroundColor: tiklanabilir
+                          ? (isSelected ? Colors.white : Renkler.kKoyuMavi)
+                          : Colors.grey[600],
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       side: BorderSide(color: isSelected ? Colors.transparent : Renkler.kOrtaGri)
                   ),
-                  child: Text(isDolu ? "DOLU" : saat, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(butonMetni, style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
               );
             }).toList(),
@@ -184,6 +235,8 @@ class _RandevuTarihState extends State<RandevuTarih> {
       },
     );
   }
+
+  // ... Diğer fonksiyonların (buildNextButton, buildAppBar vb.) aynı kalabilir ...
 
   Widget _buildNextButton(BuildContext context) {
     bool isActive = _secilenGun != null && _secilenSaat != null;
@@ -214,8 +267,6 @@ class _RandevuTarihState extends State<RandevuTarih> {
             ),
                 (route) => route.isFirst,
           );
-
-
         }
             : null,
         child: Text(

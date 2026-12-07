@@ -21,8 +21,7 @@ class _RandevuHizmetState extends State<RandevuHizmet> {
 
   @override
   Widget build(BuildContext context) {
-    // sabitHizmetler listesi RandevuVeriModelleri.dart dosyasından geliyor.
-    // Eğer hata alıyorsan o dosyada bu listenin tanımlı olduğundan emin ol.
+
 
     return Scaffold(
       backgroundColor: Renkler.kAcikGri,
@@ -98,7 +97,6 @@ class _RandevuHizmetState extends State<RandevuHizmet> {
   Widget _buildHizmetKarti(Hizmet hizmet, bool isSelected) {
     return Card(
       elevation: 3,
-      // Colors.green[100] yerine stil sınıfını kullanabiliriz, ama orijinalini korudum
       color: isSelected ? Colors.green[50] : Colors.white,
       margin: EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(

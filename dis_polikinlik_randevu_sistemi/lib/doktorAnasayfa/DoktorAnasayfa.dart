@@ -33,43 +33,32 @@ class Doktoranasayfa extends StatelessWidget {
           ) ?? false;
 
           if (cikisOnay) {
-            // Eğer kullanıcı 'Evet' derse uygulamayı kapatmak için sistem seviyesinde geri gitmeye izin ver
-            // Navigator.of(context).pop(); yerine sistem çıkışı için:
             SystemChannels.platform.invokeMethod('SystemNavigator.pop');
           }
         },
         child: Scaffold(
       backgroundColor: Renkler.kAcikGri,
       body: StreamBuilder<QuerySnapshot>(
-        // --- DÜZELTME: SORGUDAN ORDERBY KALDIRILDI ---
-        // Sadece 'where' kullanarak veriyi çekiyoruz, sıralamayı aşağıda yapacağız.
-        // Bu sayede "Index Oluşturma" hatasından kurtuluyoruz.
         stream: FirebaseFirestore.instance
             .collection('randevular')
             .where('doktor_id', isEqualTo: doktor.id)
             .snapshots(),
         builder: (context, snapshot) {
           final now = DateTime.now();
-          // 1. Veri Yükleniyor mu?
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator());
           }
 
-          // 2. Hata var mı?
           if (snapshot.hasError) {
             return Center(child: Text("Bir hata oluştu: ${snapshot.error}"));
           }
 
-          // 3. Verileri Listeye Çevir
           List<Randevu> tumRandevular = snapshot.data?.docs.map((doc) {
             return Randevu.fromMap(doc.data() as Map<String, dynamic>, doc.id);
           }).toList() ?? [];
 
-          // --- DÜZELTME: KOD İÇİNDE SIRALAMA (SORT) ---
-          // Veritabanı yerine burada sıralıyoruz
           tumRandevular.sort((a, b) => a.tarih.compareTo(b.tarih));
 
-          // 4. "Bugünün" Randevularını Filtrele
           final bugununRandevulari = tumRandevular.where((r) {
             return r.tarih.year == now.year &&
                 r.tarih.month == now.month &&

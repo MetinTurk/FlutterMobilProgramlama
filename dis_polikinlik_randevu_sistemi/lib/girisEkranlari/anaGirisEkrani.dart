@@ -22,7 +22,7 @@ class _AnagirisekraniState extends State<Anagirisekrani> {
     return Scaffold(
       body: Stack(
         children: [
-          // KATMAN 1: Arkaplan Resmi (Duvar Kağıdı Gibi)
+          // KATMAN 1: Arkaplan Resmi
           Container(
             height: ekranYuksekligi,
             width: ekranGenisligi,
@@ -65,9 +65,7 @@ class _AnagirisekraniState extends State<Anagirisekrani> {
 
                 SizedBox(height: 20), // Yazı ile resim arası boşluk
 
-                // --- ORTA RESİM (DOKTORLAR) ---
-                // Expanded kullanarak kalan alana yayılmasını sağlıyoruz
-                // Flex değerini artırarak resme daha fazla yer ayırdık
+
                 Expanded(
                   flex: 6,
                   child: Container(
@@ -138,8 +136,7 @@ class _AnagirisekraniState extends State<Anagirisekrani> {
                   ),
                 ),
 
-                // --- ALT KISIM (Linkler) ---
-                // Spacer, kalan boşluğu iterek linkleri en alta yapıştırır
+
                 const Spacer(flex: 1),
 
                 Row(
@@ -159,7 +156,7 @@ class _AnagirisekraniState extends State<Anagirisekrani> {
                   ],
                 ),
 
-                SizedBox(height: 10), // En alttan biraz boşluk
+                SizedBox(height: 10),
               ],
             ),
           ),

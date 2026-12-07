@@ -135,7 +135,7 @@ class _GoogleProfilTamamlaState extends State<GoogleProfilTamamla> {
               const SizedBox(height: 30),
 
               // --- FORM ALANLARI ---
-              _buildTextField(_adController, "Adınız", enabled: false), // Ad değiştirilemez
+              _buildTextField(_adController, "Adınız"), // Ad değiştirilemez
               const SizedBox(height: 12),
               _buildTextField(_emailController, "E-posta", enabled: false), // E-posta değiştirilemez
               const SizedBox(height: 12),
@@ -173,7 +173,6 @@ class _GoogleProfilTamamlaState extends State<GoogleProfilTamamla> {
     );
   }
 
-  // --- YARDIMCI WIDGETLAR (Kayıt ol sayfasından uyarlandı) ---
 
   Widget _buildTextField(TextEditingController controller, String hintText, {bool enabled = true}) {
     return Material(

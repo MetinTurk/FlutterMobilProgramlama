@@ -2,12 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import '../styleClasslar.dart';
-import '../randevuSistemi/RandevuVeriModelleri.dart'; // Randevu ve Recete modelleri burada
-import '../Doktor.dart'; // Doktor modeli burada
+import '../randevuSistemi/RandevuVeriModelleri.dart';
+import '../Doktor.dart';
 import 'package:intl/intl.dart';
 
 class Doktorrandevular extends StatefulWidget {
-  // GİRİŞ YAPAN DOKTORU ARTIK BURAYA ALIYORUZ
   final Doktor doktor;
 
   const Doktorrandevular({Key? key, required this.doktor}) : super(key: key);
@@ -54,7 +53,6 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
             style: ElevatedButton.styleFrom(backgroundColor: Renkler.kYesilRenk),
             onPressed: () async {
               // Recete modeline uygun map oluşturuyoruz
-              // Senin Recete.toMap() fonksiyonunla uyumlu
               await FirebaseFirestore.instance.collection('receteler').add({
                 'randevu_id': randevu.id,
                 'hasta_id': randevu.hastaId,
@@ -99,9 +97,6 @@ class _DoktorrandevularState extends State<Doktorrandevular> {
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('randevular')
-              // --- KRİTİK DÜZELTME BURADA ---
-              // Senin RandevuVeriModelleri.dart dosyan 'doktor_id' olarak kaydediyor.
-              // Biz de burada 'doktor_id' anahtarına göre filtreliyoruz.
                   .where('doktor_id', isEqualTo: widget.doktor.id)
                   .snapshots(),
               builder: (context, snapshot) {
